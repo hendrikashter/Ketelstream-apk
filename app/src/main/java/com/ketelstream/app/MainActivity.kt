@@ -4,8 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Bundle
 import android.provider.Settings
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,6 +19,24 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var audioManager: AudioManager
+
+    // Jembatan agar HTML (index.html) bisa mengatur volume asli HP
+    inner class AndroidAudioBridge {
+        @JavascriptInterface
+        fun setMediaVolume(percent: Int) {
+            val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val targetVol = (percent.coerceIn(0, 100) * maxVol) / 100
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+        }
+
+        @JavascriptInterface
+        fun getMediaVolumePercent(): Int {
+            val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            return if (maxVol > 0) (current * 100) / maxVol else 50
+        }
+    }
 
     private val danaReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -49,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         webView = WebView(this)
         setContentView(webView)
 
@@ -65,6 +86,9 @@ class MainActivity : AppCompatActivity() {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
+
+        // Daftarkan jembatan kontrol volume ke JavaScript dengan nama "AndroidAudio"
+        webView.addJavascriptInterface(AndroidAudioBridge(), "AndroidAudio")
 
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
