@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -20,14 +21,18 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var audioManager: AudioManager
+    private var lastMediaVolumePercent: Int = 75
 
-    // Jembatan agar HTML (index.html) bisa mengatur volume asli HP
+    // Jembatan lengkap agar semua menu HTML bisa mengontrol fitur asli HP Android
     inner class AndroidAudioBridge {
+
         @JavascriptInterface
         fun setMediaVolume(percent: Int) {
+            val safePercent = percent.coerceIn(0, 100)
+            if (safePercent > 0) lastMediaVolumePercent = safePercent
             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val targetVol = (percent.coerceIn(0, 100) * maxVol) / 100
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+            val targetVol = (safePercent * maxVol) / 100
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, AudioManager.FLAG_SHOW_UI)
         }
 
         @JavascriptInterface
@@ -35,6 +40,49 @@ class MainActivity : AppCompatActivity() {
             val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             return if (maxVol > 0) (current * 100) / maxVol else 50
+        }
+
+        @JavascriptInterface
+        fun setMicMuted(muted: Boolean) {
+            try {
+                audioManager.isMicrophoneMute = muted
+                runOnUiThread {
+                    val status = if (muted) "Mikrofon HP dibisukan" else "Mikrofon HP aktif"
+                    Toast.makeText(this@MainActivity, status, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Gagal ubah status mic: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setMediaMuted(muted: Boolean) {
+            if (muted) {
+                lastMediaVolumePercent = getMediaVolumePercent().coerceAtLeast(10)
+                setMediaVolume(0)
+            } else {
+                setMediaVolume(lastMediaVolumePercent)
+            }
+        }
+
+        @JavascriptInterface
+        fun setKeepScreenOn(enabled: Boolean) {
+            runOnUiThread {
+                if (enabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun showToast(message: String) {
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -85,9 +133,11 @@ class MainActivity : AppCompatActivity() {
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        settings.allowFileAccess = true
+        settings.allowContentAccess = true
         settings.mediaPlaybackRequiresUserGesture = false
 
-        // Daftarkan jembatan kontrol volume ke JavaScript dengan nama "AndroidAudio"
+        // Daftarkan jembatan kontrol native ke JavaScript dengan nama "AndroidAudio"
         webView.addJavascriptInterface(AndroidAudioBridge(), "AndroidAudio")
 
         webView.webViewClient = WebViewClient()
