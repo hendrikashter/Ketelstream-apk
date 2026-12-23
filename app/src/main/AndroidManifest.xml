@@ -43,6 +43,12 @@ android:windowSoftInputMode="adjustResize">
 <category android:name="android.intent.category.LAUNCHER" />
 </intent-filter>
 </activity>
+​<!-- Activity Khusus Screen Mirroring -->
+<activity
+android:name=".MirrorActivity"
+android:exported="false"
+android:launchMode="singleTop"
+android:configChanges="orientation|screenSize|keyboardHidden" />
 ​<!-- Service Floating Sidebar & Live RTMP -->
 <service
 android:name=".OverlayService"
