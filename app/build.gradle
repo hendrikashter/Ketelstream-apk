@@ -2,9 +2,7 @@ plugins {
 id 'com.android.application'
 id 'org.jetbrains.kotlin.android'
 }
-​android {app/build.gradle: 5: Unexpected character: '' @ line 5, column 1.
-    android {
-    ^
+​android {
 namespace 'com.ketelstream.app'
 compileSdk 34
 ​defaultConfig {
