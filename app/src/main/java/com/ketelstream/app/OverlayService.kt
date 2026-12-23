@@ -1,4 +1,3 @@
-```kotlin
 package com.ketelstream.app
 
 import android.app.Service
