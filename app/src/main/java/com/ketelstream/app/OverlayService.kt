@@ -1,5 +1,8 @@
 package com.ketelstream.app
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 
 class OverlayService : Service() {
@@ -26,6 +30,8 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_TOGGLE_PAUSE = "com.ketelstream.app.ACTION_TOGGLE_PAUSE"
         const val ACTION_UPDATE_VIEWERS = "com.ketelstream.app.ACTION_UPDATE_VIEWERS"
+        private const val CHANNEL_ID = "ketelstream_overlay_channel"
+        private const val NOTIFICATION_ID = 1002
     }
 
     private lateinit var windowManager: WindowManager
@@ -52,8 +58,33 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundNotification()
+        return START_STICKY
+    }
+
+    private fun startForegroundNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "KetelStream Overlay",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("KetelStream Sidebar Aktif")
+            .setContentText("Floating sidebar sedang tampil di atas game.")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setOngoing(true)
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        startForegroundNotification()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
