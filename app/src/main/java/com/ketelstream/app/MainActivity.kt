@@ -1,10 +1,14 @@
 package com.ketelstream.app
 
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -13,18 +17,112 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.pedro.common.ConnectChecker
+import com.pedro.library.rtmp.RtmpDisplay
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), ConnectChecker {
 
     private lateinit var webView: WebView
     private lateinit var audioManager: AudioManager
+    private lateinit var rtmpDisplay: RtmpDisplay
     private var lastMediaVolumePercent: Int = 75
+    private var pendingRtmpUrl: String? = null
 
-    // Jembatan lengkap agar semua menu HTML bisa mengontrol fitur asli HP Android
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            rtmpDisplay.setIntentResult(result.resultCode, result.data)
+            val url = pendingRtmpUrl
+            if (!url.isNullOrBlank()) {
+                val preparedAudio = rtmpDisplay.prepareAudio(128 * 1024, 44100, true)
+                val preparedVideo = rtmpDisplay.prepareVideo(1280, 720, 30, 2500 * 1024, 0, 320)
+                if (preparedAudio && preparedVideo) {
+                    rtmpDisplay.startStream(url)
+                    Toast.makeText(this, "Menghubungkan ke server RTMP...", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Gagal menyiapkan encoder video/audio.", Toast.LENGTH_LONG).show()
+                }
+            }
+        } else {
+            Toast.makeText(this, "Izin rekam layar ditolak.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Jembatan lengkap agar semua menu HTML bisa mengontrol fitur asli HP Android + RTMP
     inner class AndroidAudioBridge {
+
+        @JavascriptInterface
+        fun startFloatingOverlay() {
+            runOnUiThread {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Aktifkan izin 'Tampilkan di atas aplikasi lain' untuk KetelStream",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    val serviceIntent = Intent(this@MainActivity, OverlayService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent)
+                    } else {
+                        startService(serviceIntent)
+                    }
+                    Toast.makeText(this@MainActivity, "Floating Sidebar aktif! Silakan buka game.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopFloatingOverlay() {
+            runOnUiThread {
+                stopService(Intent(this@MainActivity, OverlayService::class.java))
+            }
+        }
+
+        @JavascriptInterface
+        fun updateOverlayViewers(count: Int) {
+            val intent = Intent(OverlayService.ACTION_UPDATE_VIEWERS).apply {
+                putExtra("viewers", count)
+            }
+            LocalBroadcastManager.getInstance(this@MainActivity).sendBroadcast(intent)
+        }
+
+        @JavascriptInterface
+        fun startRtmpStream(fullRtmpUrl: String) {
+            runOnUiThread {
+                if (fullRtmpUrl.isBlank()) {
+                    Toast.makeText(this@MainActivity, "Stream Key / URL RTMP kosong!", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                if (rtmpDisplay.isStreaming) {
+                    Toast.makeText(this@MainActivity, "Siaran sudah berjalan.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                pendingRtmpUrl = fullRtmpUrl
+                val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
+            }
+        }
+
+        @JavascriptInterface
+        fun stopRtmpStream() {
+            runOnUiThread {
+                if (rtmpDisplay.isStreaming) {
+                    rtmpDisplay.stopStream()
+                    Toast.makeText(this@MainActivity, "Siaran RTMP dihentikan.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
         @JavascriptInterface
         fun setMediaVolume(percent: Int) {
@@ -86,6 +184,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Callback status koneksi RTMP
+    override fun onConnectionStarted(url: String) {}
+    override fun onConnectionSuccess() {
+        runOnUiThread {
+            Toast.makeText(this, "TERKONEKSI! Siaran LIVE sedang berjalan.", Toast.LENGTH_LONG).show()
+        }
+    }
+    override fun onConnectionFailed(reason: String) {
+        runOnUiThread {
+            Toast.makeText(this, "Koneksi RTMP Gagal: $reason", Toast.LENGTH_LONG).show()
+            if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
+        }
+    }
+    override fun onNewBitrate(bitrate: Long) {}
+    override fun onDisconnect() {
+        runOnUiThread {
+            Toast.makeText(this, "Terputus dari server RTMP.", Toast.LENGTH_SHORT).show()
+        }
+    }
+    override fun onAuthError() {
+        runOnUiThread {
+            Toast.makeText(this, "Stream Key salah / ditolak server.", Toast.LENGTH_LONG).show()
+        }
+    }
+    override fun onAuthSuccess() {}
+
     private val danaReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val amount = intent?.getIntExtra("amount", 0) ?: 0
@@ -118,6 +242,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        rtmpDisplay = RtmpDisplay(this, true, this)
+
         webView = WebView(this)
         setContentView(webView)
 
@@ -137,9 +263,7 @@ class MainActivity : AppCompatActivity() {
         settings.allowContentAccess = true
         settings.mediaPlaybackRequiresUserGesture = false
 
-        // Daftarkan jembatan kontrol native ke JavaScript dengan nama "AndroidAudio"
         webView.addJavascriptInterface(AndroidAudioBridge(), "AndroidAudio")
-
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.loadUrl("file:///android_asset/index.html")
@@ -166,6 +290,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
         LocalBroadcastManager.getInstance(this).unregisterReceiver(danaReceiver)
     }
 }
