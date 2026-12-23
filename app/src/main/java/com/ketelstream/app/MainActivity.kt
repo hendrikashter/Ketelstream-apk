@@ -1,10 +1,8 @@
 package com.ketelstream.app
 
 import android.app.Activity
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.media.AudioManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -18,12 +16,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.pedro.common.ConnectChecker
 import com.pedro.library.rtmp.RtmpDisplay
 
+/**
+ * Activity utama KetelStream Studio.
+ * Mengelola WebView UI, encoding RTMP (RootEncoder), Floating Overlay,
+ * serta siklus hidup NetKeepAlive, VoiceService, dan MirrorActivity.
+ */
 class MainActivity : AppCompatActivity(), ConnectChecker {
 
     private lateinit var webView: WebView
@@ -43,6 +45,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                     val preparedAudio = rtmpDisplay.prepareAudio(128 * 1024, 44100, true)
                     val preparedVideo = rtmpDisplay.prepareVideo(1280, 720, 30, 2500 * 1024, 0, 320)
                     if (preparedAudio && preparedVideo) {
+                        startStreamSupportServices()
                         rtmpDisplay.startStream(url)
                         Toast.makeText(this, "Menghubungkan ke server RTMP...", Toast.LENGTH_SHORT).show()
                     } else {
@@ -57,7 +60,52 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         }
     }
 
+    /**
+     * Menyalakan service pendukung (NetKeepAlive & VoiceService)
+     * agar koneksi RTMP dan mikrofon tetap stabil di latar belakang.
+     */
+    private fun startStreamSupportServices() {
+        try {
+            val netIntent = Intent(this, NetKeepAlive::class.java)
+            val voiceIntent = Intent(this, VoiceService::class.java).apply {
+                putExtra(VoiceService.EXTRA_MUTED, audioManager.isMicrophoneMute)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(netIntent)
+                startForegroundService(voiceIntent)
+            } else {
+                startService(netIntent)
+                startService(voiceIntent)
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Peringatan service pendukung: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Menghentikan NetKeepAlive & VoiceService saat live streaming berhenti
+     * untuk menghemat baterai HP.
+     */
+    private fun stopStreamSupportServices() {
+        try {
+            stopService(Intent(this, NetKeepAlive::class.java))
+            stopService(Intent(this, VoiceService::class.java))
+        } catch (_: Exception) {}
+    }
+
     inner class AndroidAudioBridge {
+
+        @JavascriptInterface
+        fun openMirrorActivity() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(this@MainActivity, MirrorActivity::class.java)
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Gagal buka Screen Mirroring: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
         @JavascriptInterface
         fun startFloatingOverlay() {
@@ -129,6 +177,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                     rtmpDisplay.stopStream()
                     Toast.makeText(this@MainActivity, "Siaran RTMP dihentikan.", Toast.LENGTH_SHORT).show()
                 }
+                stopStreamSupportServices()
                 val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
                     putExtra("connected", false)
                 }
@@ -156,6 +205,11 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         fun setMicMuted(muted: Boolean) {
             try {
                 audioManager.isMicrophoneMute = muted
+                val voiceIntent = Intent(this@MainActivity, VoiceService::class.java).apply {
+                    action = VoiceService.ACTION_SET_MUTE
+                    putExtra(VoiceService.EXTRA_MUTED, muted)
+                }
+                startService(voiceIntent)
                 runOnUiThread {
                     val status = if (muted) "Mikrofon HP dibisukan" else "Mikrofon HP aktif"
                     Toast.makeText(this@MainActivity, status, Toast.LENGTH_SHORT).show()
@@ -224,6 +278,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         runOnUiThread {
             Toast.makeText(this, "Koneksi RTMP Gagal: $reason", Toast.LENGTH_LONG).show()
             if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
+            stopStreamSupportServices()
             val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
                 putExtra("connected", false)
             }
@@ -236,6 +291,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     override fun onDisconnect() {
         runOnUiThread {
             Toast.makeText(this, "Terputus dari server RTMP.", Toast.LENGTH_SHORT).show()
+            stopStreamSupportServices()
             val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
                 putExtra("connected", false)
             }
@@ -251,29 +307,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
     override fun onAuthSuccess() {}
 
-    private val danaReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val amount = intent?.getIntExtra("amount", 0) ?: 0
-            if (amount > 0) {
-                val js = """
-                    (function() {
-                        var nameEl = document.getElementById('donorName');
-                        var amtEl = document.getElementById('donorAmount');
-                        var msgEl = document.getElementById('donorMessage');
-                        var formEl = document.getElementById('danaSimForm');
-                        if (nameEl) nameEl.value = 'DANA Masuk';
-                        if (amtEl) amtEl.value = '$amount';
-                        if (msgEl) msgEl.value = 'Transfer Rp $amount diterima!';
-                        if (typeof currentUniqueCode !== 'undefined') currentUniqueCode = 0;
-                        if (formEl) formEl.dispatchEvent(new Event('submit', { cancelable: true }));
-                    })();
-                """.trimIndent()
-                webView.evaluateJavascript(js, null)
-                Toast.makeText(this@MainActivity, "DANA Masuk: Rp$amount!", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -284,11 +317,6 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         setContentView(webView)
 
         setupWebView()
-        checkNotificationPermission()
-
-        LocalBroadcastManager.getInstance(this).registerReceiver(
-            danaReceiver, IntentFilter(DanaNotificationListener.ACTION_DANA_RECEIVED)
-        )
     }
 
     private fun setupWebView() {
@@ -305,28 +333,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         webView.loadUrl("file:///android_asset/index.html")
     }
 
-    private fun checkNotificationPermission() {
-        if (!isNotificationServiceEnabled(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Akses Notifikasi Diperlukan")
-                .setMessage("Aktifkan izin akses notifikasi agar KetelStream bisa membaca notifikasi transfer DANA masuk secara otomatis.")
-                .setPositiveButton("Buka Pengaturan") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-                .setNegativeButton("Nanti", null)
-                .show()
-        }
-    }
-
-    private fun isNotificationServiceEnabled(context: Context): Boolean {
-        val pkgName = context.packageName
-        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-        return flat?.contains(pkgName) == true
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
-        LocalBroadcastManager.getInstance(this).unregisterReceiver(danaReceiver)
+        stopStreamSupportServices()
     }
 }
