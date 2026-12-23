@@ -20,8 +20,12 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-​<uses-feature
+​<!-- Fitur Perangkat (Opsional) -->
+<uses-feature
 android:name="android.hardware.camera.any"
+android:required="false" />
+<uses-feature
+android:name="android.hardware.usb.host"
 android:required="false" />
 ​<application
 android:allowBackup="false"
@@ -41,6 +45,18 @@ android:windowSoftInputMode="adjustResize">
 <intent-filter>
 <action android:name="android.intent.action.MAIN" />
 <category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+</activity>
+​<!-- Activity Deteksi USB Capture Card / OTG -->
+<activity
+android:name=".UsbAttachActivity"
+android:exported="true"
+android:excludeFromRecents="true"
+android:noHistory="true"
+android:taskAffinity=""
+android:theme="@android:style/Theme.NoDisplay">
+<intent-filter>
+<action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
 </intent-filter>
 </activity>
 ​<!-- Activity Khusus Screen Mirroring -->
