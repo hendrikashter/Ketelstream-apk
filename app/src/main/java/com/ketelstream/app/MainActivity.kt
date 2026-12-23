@@ -36,48 +36,56 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            rtmpDisplay.setIntentResult(result.resultCode, result.data)
-            val url = pendingRtmpUrl
-            if (!url.isNullOrBlank()) {
-                val preparedAudio = rtmpDisplay.prepareAudio(128 * 1024, 44100, true)
-                val preparedVideo = rtmpDisplay.prepareVideo(1280, 720, 30, 2500 * 1024, 0, 320)
-                if (preparedAudio && preparedVideo) {
-                    rtmpDisplay.startStream(url)
-                    Toast.makeText(this, "Menghubungkan ke server RTMP...", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "Gagal menyiapkan encoder video/audio.", Toast.LENGTH_LONG).show()
+            try {
+                rtmpDisplay.setIntentResult(result.resultCode, result.data)
+                val url = pendingRtmpUrl
+                if (!url.isNullOrBlank()) {
+                    val preparedAudio = rtmpDisplay.prepareAudio(128 * 1024, 44100, true)
+                    val preparedVideo = rtmpDisplay.prepareVideo(1280, 720, 30, 2500 * 1024, 0, 320)
+                    if (preparedAudio && preparedVideo) {
+                        rtmpDisplay.startStream(url)
+                        Toast.makeText(this, "Menghubungkan ke server RTMP...", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this, "Gagal menyiapkan encoder video/audio.", Toast.LENGTH_LONG).show()
+                    }
                 }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error mulai stream: ${e.message}", Toast.LENGTH_LONG).show()
             }
         } else {
             Toast.makeText(this, "Izin rekam layar ditolak.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Jembatan lengkap agar semua menu HTML bisa mengontrol fitur asli HP Android + RTMP
     inner class AndroidAudioBridge {
 
         @JavascriptInterface
         fun startFloatingOverlay() {
             runOnUiThread {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                    startActivity(intent)
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Aktifkan izin 'Tampilkan di atas aplikasi lain' untuk KetelStream",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    val serviceIntent = Intent(this@MainActivity, OverlayService::class.java)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        startForegroundService(serviceIntent)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@MainActivity)) {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Aktifkan izin 'Tampilkan di atas aplikasi lain' untuk KetelStream",
+                            Toast.LENGTH_LONG
+                        ).show()
                     } else {
-                        startService(serviceIntent)
+                        val serviceIntent = Intent(this@MainActivity, OverlayService::class.java).apply {
+                            putExtra("connected", rtmpDisplay.isStreaming)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(serviceIntent)
+                        } else {
+                            startService(serviceIntent)
+                        }
                     }
-                    Toast.makeText(this@MainActivity, "Floating Sidebar aktif! Silakan buka game.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Gagal buka overlay: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -121,6 +129,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                     rtmpDisplay.stopStream()
                     Toast.makeText(this@MainActivity, "Siaran RTMP dihentikan.", Toast.LENGTH_SHORT).show()
                 }
+                val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
+                    putExtra("connected", false)
+                }
+                LocalBroadcastManager.getInstance(this@MainActivity).sendBroadcast(statusIntent)
             }
         }
 
@@ -184,30 +196,59 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         }
     }
 
-    // Callback status koneksi RTMP
     override fun onConnectionStarted(url: String) {}
+
     override fun onConnectionSuccess() {
         runOnUiThread {
             Toast.makeText(this, "TERKONEKSI! Siaran LIVE sedang berjalan.", Toast.LENGTH_LONG).show()
+            try {
+                val serviceIntent = Intent(this, OverlayService::class.java).apply {
+                    putExtra("connected", true)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+                val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
+                    putExtra("connected", true)
+                }
+                LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error notif LIVE: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
+
     override fun onConnectionFailed(reason: String) {
         runOnUiThread {
             Toast.makeText(this, "Koneksi RTMP Gagal: $reason", Toast.LENGTH_LONG).show()
             if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
+            val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
+                putExtra("connected", false)
+            }
+            LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
         }
     }
+
     override fun onNewBitrate(bitrate: Long) {}
+
     override fun onDisconnect() {
         runOnUiThread {
             Toast.makeText(this, "Terputus dari server RTMP.", Toast.LENGTH_SHORT).show()
+            val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
+                putExtra("connected", false)
+            }
+            LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
         }
     }
+
     override fun onAuthError() {
         runOnUiThread {
             Toast.makeText(this, "Stream Key salah / ditolak server.", Toast.LENGTH_LONG).show()
         }
     }
+
     override fun onAuthSuccess() {}
 
     private val danaReceiver = object : BroadcastReceiver() {
@@ -220,18 +261,13 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                         var amtEl = document.getElementById('donorAmount');
                         var msgEl = document.getElementById('donorMessage');
                         var formEl = document.getElementById('danaSimForm');
-
                         if (nameEl) nameEl.value = 'DANA Masuk';
                         if (amtEl) amtEl.value = '$amount';
                         if (msgEl) msgEl.value = 'Transfer Rp $amount diterima!';
                         if (typeof currentUniqueCode !== 'undefined') currentUniqueCode = 0;
-
-                        if (formEl) {
-                            formEl.dispatchEvent(new Event('submit', { cancelable: true }));
-                        }
+                        if (formEl) formEl.dispatchEvent(new Event('submit', { cancelable: true }));
                     })();
                 """.trimIndent()
-
                 webView.evaluateJavascript(js, null)
                 Toast.makeText(this@MainActivity, "DANA Masuk: Rp$amount!", Toast.LENGTH_LONG).show()
             }
