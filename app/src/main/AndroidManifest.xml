@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 ​<!-- Jaringan & Kestabilan Koneksi RTMP -->
 <uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android. 35permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 ​<!-- Audio, Kamera & Rekam Layar -->
@@ -26,8 +26,8 @@
 android:allowBackup="true"
 android:largeHeap="true"
 android:supportsRtl="true"
-android:icon="@mipmap/ic_launcher"
-android:roundIcon="@mipmap/ic_launcher"
+android:icon="@drawable/ic_launcher"
+android:roundIcon="@drawable/ic_launcher"
 android:label="KetelStream Studio"
 android:theme="@style/Theme.AppCompat.NoActionBar">
 ​<activity
