@@ -1,47 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-​<uses-permission android:name="android.permission.INTERNET" />
+​<!-- Jaringan & Kestabilan Koneksi RTMP -->
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android. 35permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+​<!-- Audio, Kamera & Rekam Layar -->
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+<uses-permission android:name="android.permission.CAMERA" />
+​<!-- Overlay & Foreground Service (Android 14+) -->
 <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+​<!-- Notifikasi & Anti-Sleep Saat Live -->
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.WAKE_LOCK" />
 <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 ​<uses-feature android:name="android.hardware.camera.any" android:required="false" />
+<uses-feature android:glEsVersion="0x00020000" android:required="true" />
 ​<application
 android:allowBackup="true"
-android:icon="@android:drawable/ic_media_play"
-android:roundIcon="@android:drawable/ic_media_play"
+android:largeHeap="true"
+android:supportsRtl="true"
+android:icon="@mipmap/ic_launcher"
+android:roundIcon="@mipmap/ic_launcher"
 android:label="KetelStream Studio"
 android:theme="@style/Theme.AppCompat.NoActionBar">
 ​<activity
 android:name=".MainActivity"
 android:exported="true"
-android:configChanges="orientation|screenSize|keyboardHidden">
+android:launchMode="singleTask"
+android:windowSoftInputMode="adjustResize"
+android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
 <intent-filter>
 <action android:name="android.intent.action.MAIN" />
 <category android:name="android.intent.category.LAUNCHER" />
 </intent-filter>
 </activity>
-​<service
+​<!-- Service Floating Sidebar & Status Live di Atas Game -->
+<service
 android:name=".OverlayService"
 android:exported="false"
-android:foregroundServiceType="specialUse">
+android:foregroundServiceType="specialUse|mediaProjection|microphone">
 <property
 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-android:value="Floating slide menu overlay drawn over games during live stream." />
-</service>
-​<service
-android:name=".DanaNotificationListener"
-android:label="KetelStream DANA Listener"
-android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-android:exported="true">
-<intent-filter>
-<action android:name="android.service.notification.NotificationListenerService" />
-</intent-filter>
+android:value="Live stream overlay drawn over a game while the streamer is live, plus the live event connection that drives it." />
 </service>
 ​</application>
 </manifest>
