@@ -1,0 +1,13 @@
+{
+  "name": "ketelstream-viewer-server",
+  "version": "1.0.0",
+  "description": "Server WebSocket untuk membaca jumlah penonton asli TikTok Live ke KetelStream",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^1.1.11",
+    "ws": "^8.18.0"
+  }
+}
