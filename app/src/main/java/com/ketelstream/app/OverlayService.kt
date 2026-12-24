@@ -501,7 +501,7 @@ class OverlayService : Service(), ConnectChecker {
             val display = rtmpDisplay ?: return
             display.setIntentResult(savedResultCode, data)
 
-            // Paksa H.264 & GOP 2 detik agar replay TikTok tidak hitam
+            // Paksa H.264 & GOP 2 detik (9 parameter sesuai versi RootEncoder)
             display.setVideoCodec(VideoCodec.H264)
             val dpi = resources.displayMetrics.densityDpi
             val videoReady = display.prepareVideo(
@@ -509,9 +509,11 @@ class OverlayService : Service(), ConnectChecker {
                 currentPreset.height,
                 currentPreset.fps,
                 currentPreset.bitrate,
-                0,
-                dpi,
-                2 // iFrameInterval = 2 detik
+                0,      // rotation (0 = portrait)
+                dpi,    // densityDpi
+                -1,     // avcProfile (otomatis)
+                -1,     // avcProfileLevel (otomatis)
+                2       // iFrameInterval = 2 detik (fix replay TikTok hitam)
             )
 
             val audioReady = display.prepareAudio(
