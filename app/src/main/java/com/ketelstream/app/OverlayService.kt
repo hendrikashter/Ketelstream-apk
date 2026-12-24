@@ -67,12 +67,14 @@ class OverlayService : Service(), ConnectChecker {
 
         const val ACTION_START_STREAM = "com.ketelstream.app.ACTION_START_STREAM"
         const val ACTION_STOP_STREAM = "com.ketelstream.app.ACTION_STOP_STREAM"
+        const val ACTION_UPDATE_LIVE_STATUS = "com.ketelstream.app.ACTION_UPDATE_LIVE_STATUS"
 
         const val EXTRA_RTMP_URL = "extra_rtmp_url"
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
         const val EXTRA_QUALITY = "extra_quality"
-        const val EXTRA_WS_URL = "extra_ws_url" // Opsional: URL WebSocket penonton asli
+        const val EXTRA_WS_URL = "extra_ws_url"
+        const val EXTRA_IS_LIVE = "extra_is_live"
 
         @Volatile
         var isStreaming: Boolean = false
@@ -152,6 +154,12 @@ class OverlayService : Service(), ConnectChecker {
                 if (savedWsUrl.isNotBlank()) {
                     connectRealViewerCount(savedWsUrl)
                 }
+            }
+
+            ACTION_UPDATE_LIVE_STATUS -> {
+                val live = intent.getBooleanExtra(EXTRA_IS_LIVE, isStreaming)
+                isStreaming = live
+                updateLiveStateUI(live)
             }
 
             ACTION_STOP_STREAM -> {
@@ -529,172 +537,4 @@ class OverlayService : Service(), ConnectChecker {
                 isStreaming = true
                 if (isMicMuted) display.disableAudio()
                 updateLiveStateUI(true)
-                updateNotification("Overlay ditempel ke video. Ketuk untuk buka KetelStream.")
-            } else {
-                isStreaming = false
-                updateLiveStateUI(false)
-                showToast("Gagal menyiapkan encoder video/audio")
-            }
-        } catch (e: Exception) {
-            isStreaming = false
-            Log.e(TAG, "Error startTikTokLive", e)
-            updateLiveStateUI(false)
-            showToast("Error: ${e.message}")
-        }
-    }
-
-    private fun stopStreaming() {
-        try {
-            rtmpDisplay?.let {
-                if (it.isStreaming) it.stopStream()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopStreaming", e)
-        } finally {
-            isStreaming = false
-            rtmpDisplay = null
-            updateLiveStateUI(false)
-            updateNotification("Siaran LIVE berhenti")
-        }
-    }
-
-    // ================= HELPER & NOTIFICATION =================
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
-    private fun createRoundedBg(hexColor: String, radiusPx: Float, strokeHex: String? = null): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(Color.parseColor(hexColor))
-            cornerRadius = radiusPx
-            if (strokeHex != null) setStroke(dp(1), Color.parseColor(strokeHex))
-        }
-    }
-
-    private fun createEdgeDockBg(hexColor: String): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(Color.parseColor(hexColor))
-            val r = dp(18).toFloat()
-            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-            setStroke(dp(1), Color.parseColor("#33FFFFFF"))
-        }
-    }
-
-    private fun startForegroundServiceCompat(statusText: String) {
-        val notification = buildNotification(statusText)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-    }
-
-    private fun buildNotification(contentText: String): Notification {
-        val stopIntent = Intent(this, OverlayService::class.java).apply {
-            action = ACTION_STOP_STREAM
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            0,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val openPendingIntent = PendingIntent.getActivity(
-            this,
-            1,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("LIVE dari KetelStream")
-            .setContentText(contentText)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentIntent(openPendingIntent)
-            .setUsesChronometer(true)
-            .setOngoing(true)
-            .addAction(0, "HENTIKAN", stopPendingIntent)
-            .build()
-    }
-
-    private fun updateNotification(contentText: String) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(NOTIFICATION_ID, buildNotification(contentText))
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "KetelStream LIVE Service",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
-        }
-    }
-
-    private fun showToast(message: String) {
-        handler.post {
-            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    override fun onDestroy() {
-        isDestroyed = true
-        handler.removeCallbacksAndMessages(null)
-        disconnectRealViewerCount()
-        stopStreaming()
-        removeOverlay()
-        super.onDestroy()
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    // ================= ConnectChecker + Auto-Reconnect =================
-
-    override fun onConnectionStarted(url: String) {
-        updateNotification("Menghubungkan ke server RTMP...")
-    }
-
-    override fun onConnectionSuccess() {
-        isStreaming = true
-        updateLiveStateUI(true)
-        updateNotification("Overlay ditempel ke video. Ketuk untuk buka KetelStream.")
-    }
-
-    override fun onConnectionFailed(reason: String) {
-        isStreaming = false
-        updateLiveStateUI(false)
-        updateNotification("Koneksi gagal, mencoba ulang...")
-        if (!isDestroyed && savedRtmpUrl.isNotBlank()) {
-            handler.postDelayed({
-                if (!isDestroyed && !isStreaming) startTikTokLive()
-            }, 3000)
-        }
-    }
-
-    override fun onNewBitrate(bitrate: Long) {}
-
-    override fun onDisconnect() {
-        isStreaming = false
-        updateLiveStateUI(false)
-    }
-
-    override fun onAuthError() {
-        isStreaming = false
-        updateLiveStateUI(false)
-        updateNotification("Stream Key salah / tidak valid")
-        stopStreaming()
-    }
-
-    override fun onAuthSuccess() {}
-}
+                updateNotification("Overlay
