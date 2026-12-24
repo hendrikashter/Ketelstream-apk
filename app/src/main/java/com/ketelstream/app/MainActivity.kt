@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.pedro.common.ConnectChecker
+import com.pedro.common.VideoCodec
 import com.pedro.library.rtmp.RtmpDisplay
 
 /**
@@ -33,24 +34,32 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     private lateinit var rtmpDisplay: RtmpDisplay
     private var lastMediaVolumePercent: Int = 75
     private var pendingRtmpUrl: String? = null
+    private var pendingQuality: Int = 720
+    private var pendingWsUrl: String = ""
 
     private val screenCaptureLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             try {
-                rtmpDisplay.setIntentResult(result.resultCode, result.data)
                 val url = pendingRtmpUrl
                 if (!url.isNullOrBlank()) {
-                    val preparedAudio = rtmpDisplay.prepareAudio(128 * 1024, 44100, true)
-                    val preparedVideo = rtmpDisplay.prepareVideo(1280, 720, 30, 2500 * 1024, 0, 320)
-                    if (preparedAudio && preparedVideo) {
-                        startStreamSupportServices()
-                        rtmpDisplay.startStream(url)
-                        Toast.makeText(this, "Menghubungkan ke server RTMP...", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(this, "Gagal menyiapkan encoder video/audio.", Toast.LENGTH_LONG).show()
+                    // Kirim ke OverlayService agar dock samping kanan & RTMP (GOP 2 detik H.264) berjalan
+                    val serviceIntent = Intent(this, OverlayService::class.java).apply {
+                        action = OverlayService.ACTION_START_STREAM
+                        putExtra(OverlayService.EXTRA_RTMP_URL, url)
+                        putExtra(OverlayService.EXTRA_RESULT_CODE, result.resultCode)
+                        putExtra(OverlayService.EXTRA_RESULT_DATA, result.data)
+                        putExtra(OverlayService.EXTRA_QUALITY, pendingQuality)
+                        putExtra(OverlayService.EXTRA_WS_URL, pendingWsUrl)
                     }
+                    startStreamSupportServices()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent)
+                    } else {
+                        startService(serviceIntent)
+                    }
+                    Toast.makeText(this, "Menghubungkan ke server RTMP (${pendingQuality}p)...", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(this, "Error mulai stream: ${e.message}", Toast.LENGTH_LONG).show()
@@ -90,7 +99,24 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         try {
             stopService(Intent(this, NetKeepAlive::class.java))
             stopService(Intent(this, VoiceService::class.java))
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun updateOverlayLiveStatus(isLive: Boolean) {
+        val statusIntent = Intent(this, OverlayService::class.java).apply {
+            action = OverlayService.ACTION_UPDATE_LIVE_STATUS
+            putExtra(OverlayService.EXTRA_IS_LIVE, isLive)
+        }
+        try {
+            startService(statusIntent)
+        } catch (_: Exception) {
+        }
+        val broadcastIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
+            putExtra("connected", isLive)
+            putExtra(OverlayService.EXTRA_IS_LIVE, isLive)
+        }
+        LocalBroadcastManager.getInstance(this).sendBroadcast(broadcastIntent)
     }
 
     inner class AndroidAudioBridge {
@@ -105,6 +131,20 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                     Toast.makeText(this@MainActivity, "Gagal buka Screen Mirroring: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun setStreamQuality(quality: Int) {
+            pendingQuality = when {
+                quality <= 360 -> 360
+                quality <= 480 -> 420
+                else -> 720
+            }
+        }
+
+        @JavascriptInterface
+        fun setViewerWsUrl(wsUrl: String) {
+            pendingWsUrl = wsUrl.trim()
         }
 
         @JavascriptInterface
@@ -124,7 +164,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                         ).show()
                     } else {
                         val serviceIntent = Intent(this@MainActivity, OverlayService::class.java).apply {
-                            putExtra("connected", rtmpDisplay.isStreaming)
+                            putExtra("connected", OverlayService.isStreaming || rtmpDisplay.isStreaming)
+                            putExtra(OverlayService.EXTRA_QUALITY, pendingQuality)
+                            putExtra(OverlayService.EXTRA_WS_URL, pendingWsUrl)
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             startForegroundService(serviceIntent)
@@ -147,24 +189,45 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
 
         @JavascriptInterface
         fun updateOverlayViewers(count: Int) {
-            val intent = Intent(OverlayService.ACTION_UPDATE_VIEWERS).apply {
-                putExtra("viewers", count)
+            val serviceIntent = Intent(this@MainActivity, OverlayService::class.java).apply {
+                action = OverlayService.ACTION_UPDATE_VIEWERS
+                putExtra(OverlayService.EXTRA_VIEWERS, count)
             }
-            LocalBroadcastManager.getInstance(this@MainActivity).sendBroadcast(intent)
+            try {
+                startService(serviceIntent)
+            } catch (_: Exception) {
+            }
+            val broadcastIntent = Intent(OverlayService.ACTION_UPDATE_VIEWERS).apply {
+                putExtra("viewers", count)
+                putExtra(OverlayService.EXTRA_VIEWERS, count)
+            }
+            LocalBroadcastManager.getInstance(this@MainActivity).sendBroadcast(broadcastIntent)
         }
 
         @JavascriptInterface
         fun startRtmpStream(fullRtmpUrl: String) {
+            startRtmpStreamWithOptions(fullRtmpUrl, pendingQuality, pendingWsUrl)
+        }
+
+        @JavascriptInterface
+        fun startRtmpStreamWithOptions(fullRtmpUrl: String, quality: Int, wsUrl: String) {
             runOnUiThread {
                 if (fullRtmpUrl.isBlank()) {
                     Toast.makeText(this@MainActivity, "Stream Key / URL RTMP kosong!", Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
-                if (rtmpDisplay.isStreaming) {
+                if (OverlayService.isStreaming || rtmpDisplay.isStreaming) {
                     Toast.makeText(this@MainActivity, "Siaran sudah berjalan.", Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
                 pendingRtmpUrl = fullRtmpUrl
+                pendingQuality = when {
+                    quality <= 360 -> 360
+                    quality <= 480 -> 420
+                    else -> 720
+                }
+                if (wsUrl.isNotBlank()) pendingWsUrl = wsUrl.trim()
+
                 val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
             }
@@ -173,15 +236,19 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         @JavascriptInterface
         fun stopRtmpStream() {
             runOnUiThread {
+                val stopIntent = Intent(this@MainActivity, OverlayService::class.java).apply {
+                    action = OverlayService.ACTION_STOP_STREAM
+                }
+                try {
+                    startService(stopIntent)
+                } catch (_: Exception) {
+                }
                 if (rtmpDisplay.isStreaming) {
                     rtmpDisplay.stopStream()
                     Toast.makeText(this@MainActivity, "Siaran RTMP dihentikan.", Toast.LENGTH_SHORT).show()
                 }
                 stopStreamSupportServices()
-                val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
-                    putExtra("connected", false)
-                }
-                LocalBroadcastManager.getInstance(this@MainActivity).sendBroadcast(statusIntent)
+                updateOverlayLiveStatus(false)
             }
         }
 
@@ -255,22 +322,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     override fun onConnectionSuccess() {
         runOnUiThread {
             Toast.makeText(this, "TERKONEKSI! Siaran LIVE sedang berjalan.", Toast.LENGTH_LONG).show()
-            try {
-                val serviceIntent = Intent(this, OverlayService::class.java).apply {
-                    putExtra("connected", true)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(serviceIntent)
-                } else {
-                    startService(serviceIntent)
-                }
-                val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
-                    putExtra("connected", true)
-                }
-                LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Error notif LIVE: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+            updateOverlayLiveStatus(true)
         }
     }
 
@@ -279,10 +331,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
             Toast.makeText(this, "Koneksi RTMP Gagal: $reason", Toast.LENGTH_LONG).show()
             if (rtmpDisplay.isStreaming) rtmpDisplay.stopStream()
             stopStreamSupportServices()
-            val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
-                putExtra("connected", false)
-            }
-            LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
+            updateOverlayLiveStatus(false)
         }
     }
 
@@ -292,10 +341,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         runOnUiThread {
             Toast.makeText(this, "Terputus dari server RTMP.", Toast.LENGTH_SHORT).show()
             stopStreamSupportServices()
-            val statusIntent = Intent(OverlayService.ACTION_UPDATE_LIVE_STATUS).apply {
-                putExtra("connected", false)
-            }
-            LocalBroadcastManager.getInstance(this).sendBroadcast(statusIntent)
+            updateOverlayLiveStatus(false)
         }
     }
 
@@ -311,7 +357,9 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         super.onCreate(savedInstanceState)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        rtmpDisplay = RtmpDisplay(this, true, this)
+        rtmpDisplay = RtmpDisplay(this, true, this).apply {
+            setVideoCodec(VideoCodec.H264)
+        }
 
         webView = WebView(this)
         setContentView(webView)
