@@ -65,7 +65,6 @@
 </head>
 <body class="bg-ks-bg text-slate-100 font-sans antialiased min-h-screen flex flex-col">
 
-    <!-- Top Editor Bar -->
     <header id="topEditorBar" class="sticky top-0 z-40 bg-ks-panel/95 backdrop-blur border-b border-ks-border px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <button type="button" id="undoBtn" title="Undo" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-slate-200">↩</button>
@@ -97,7 +96,6 @@
     </header>
 
     <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- Area Kanvas + Pop-up Elemen + Bottom Dock -->
         <div class="lg:col-span-8 space-y-3 relative">
             <div class="flex items-center justify-between text-[11px] text-slate-400">
                 <span class="px-2.5 py-1 rounded-lg bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 font-semibold">Preset Tampilan Live • 2400×1080</span>
@@ -106,8 +104,6 @@
 
             <div class="relative">
                 <div id="canvasStage" class="canvas-stage"></div>
-
-                <!-- Pop-up + Elemen -->
                 <div id="elementPopup" class="hidden absolute left-2 bottom-16 z-30 w-56 bg-ks-panel/95 border border-ks-border rounded-2xl p-2 shadow-2xl space-y-1 text-xs">
                     <button type="button" data-add="text" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">Tt Teks / Running Text</button>
                     <button type="button" data-add="chat" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">💬 Kolom Chat</button>
@@ -120,7 +116,6 @@
                 </div>
             </div>
 
-            <!-- Bottom Dock -->
             <div id="bottomDock" class="flex flex-wrap items-center gap-2">
                 <button type="button" id="addElementBtn" class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg">+ Elemen</button>
                 <button type="button" id="openMarketplaceBtn" class="px-4 py-2.5 rounded-2xl bg-ks-card border border-ks-border text-white text-xs font-extrabold flex items-center gap-1.5">🏪 Marketplace</button>
@@ -128,7 +123,6 @@
                 <button type="button" id="quickSearchBtn" class="w-10 h-10 rounded-full bg-ks-card border border-ks-border flex items-center justify-center text-slate-200" title="Cari Layer">🔍</button>
             </div>
 
-            <!-- Tab Studio: WS & RTMP, Audio Mixer, Layers -->
             <section id="studioTabsSection" class="bg-ks-panel border border-ks-border rounded-2xl overflow-hidden">
                 <div class="flex overflow-x-auto border-b border-ks-border bg-ks-card/60 text-xs font-bold">
                     <button type="button" data-stab="ws" class="stab px-4 py-2.5 border-b-2 border-ks-cyan text-ks-cyan shrink-0">Koneksi WS &amp; RTMP</button>
@@ -192,16 +186,12 @@
                             </label>
                         </div>
                     </div>
-                    <div class="text-[11px] text-slate-400">
-                        Routing antar-aplikasi Android tetap diteruskan ke <code class="text-slate-200">AndroidAudio.setGameVolume</code> dan <code class="text-slate-200">AndroidAudio.setSecondAppMusicVolume</code> bila tersedia.
-                    </div>
                 </div>
 
                 <div id="stab-layers" class="stab-panel hidden p-3.5 space-y-1.5 text-xs"></div>
             </section>
         </div>
 
-        <!-- Inspector Kanan (GAYA / TRIGGER / PROPERTI) -->
         <aside id="inspectorDrawer" class="lg:col-span-4 bg-ks-panel border border-ks-border rounded-2xl p-3 space-y-3 h-fit">
             <div class="flex items-center justify-between border-b border-ks-border pb-2">
                 <div>
@@ -226,7 +216,6 @@
                     <button type="button" data-sub="trans" class="isub py-1.5 rounded-lg bg-ks-card text-slate-400">Transform</button>
                     <button type="button" data-sub="cover" class="isub py-1.5 rounded-lg bg-ks-card text-slate-400">Cover</button>
                 </div>
-
                 <div id="isub-adj" class="space-y-2.5">
                     <div>
                         <div class="flex justify-between text-[11px] mb-1"><span>Brightness</span><span id="valBright">100</span></div>
@@ -241,14 +230,12 @@
                         <input id="rngHue" type="range" min="-180" max="180" value="0" class="w-full accent-indigo-500">
                     </div>
                 </div>
-
                 <div id="isub-trans" class="hidden grid grid-cols-2 gap-2">
                     <label class="text-[10px]">X (%)<input id="inpX" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
                     <label class="text-[10px]">Y (%)<input id="inpY" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
                     <label class="text-[10px]">W (%)<input id="inpW" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
                     <label class="text-[10px]">H (%)<input id="inpH" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
                 </div>
-
                 <div id="isub-cover" class="hidden space-y-2">
                     <label class="text-[10px] block">Teks / Label Layer</label>
                     <input id="inpText" type="text" class="w-full bg-ks-card border border-ks-border rounded-lg px-2.5 py-1.5 text-xs">
@@ -267,18 +254,15 @@
 
             <div id="itab-props" class="itab-panel hidden space-y-2 text-xs">
                 <label class="flex items-center justify-between bg-ks-card border border-ks-border rounded-lg px-3 py-2">
-                    <span>Kunci Posisi Layer</span>
-                    <input id="chkLock" type="checkbox">
+                    <span>Kunci Posisi Layer</span><input id="chkLock" type="checkbox">
                 </label>
                 <label class="flex items-center justify-between bg-ks-card border border-ks-border rounded-lg px-3 py-2">
-                    <span>Tampilkan di Mode Penonton</span>
-                    <input id="chkVisible" type="checkbox" checked>
+                    <span>Tampilkan di Mode Penonton</span><input id="chkVisible" type="checkbox" checked>
                 </label>
             </div>
         </aside>
     </main>
 
-    <!-- Modal Marketplace Preset -->
     <div id="marketplaceModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
         <div class="bg-ks-panel border border-ks-border rounded-2xl max-w-3xl w-full p-4 space-y-3">
             <div class="flex items-center justify-between">
@@ -331,40 +315,21 @@
         };
 
         let state = {
-            presetName: 'Preset Pertama',
-            selectedPresetKey: 'cyber',
+            presetName: 'Preset Pertama', selectedPresetKey: 'cyber',
             layers: JSON.parse(JSON.stringify(PRESETS.cyber.layers)),
-            selectedId: 'l1',
-            username: '',
-            wsUrl: 'ws://127.0.0.1:3000'
+            selectedId: 'l1', username: '', wsUrl: 'ws://127.0.0.1:3000'
         };
         let undoStack = [], redoStack = [], ws = null, reconnectTimer = null, isLive = false, sec = 0, selectedMarketplaceKey = 'cyber';
 
         function toast(msg) {
             const t = document.getElementById('toast');
-            t.textContent = msg;
-            t.classList.remove('opacity-0');
-            clearTimeout(toast._t);
-            toast._t = setTimeout(() => t.classList.add('opacity-0'), 2600);
+            t.textContent = msg; t.classList.remove('opacity-0');
+            clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('opacity-0'), 2600);
         }
-
-        function pushUndo() {
-            undoStack.push(JSON.stringify(state.layers));
-            if (undoStack.length > 30) undoStack.shift();
-            redoStack = [];
-        }
-
-        function saveState() {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-        }
-
-        function getSelectedLayer() {
-            return state.layers.find(l => l.id === state.selectedId) || state.layers[0] || null;
-        }
-
-        function escapeHtml(s) {
-            return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-        }
+        function pushUndo() { undoStack.push(JSON.stringify(state.layers)); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
+        function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+        function getSelectedLayer() { return state.layers.find(l => l.id === state.selectedId) || state.layers[0] || null; }
+        function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
 
         function renderStage() {
             const stage = document.getElementById('canvasStage');
@@ -374,124 +339,73 @@
                 const isSelected = l.id === state.selectedId;
                 const el = document.createElement('div');
                 el.className = 'layer-item p-2 text-xs overflow-visible ' +
-                    (isSelected ? 'selected ' : '') +
-                    (l.locked ? 'locked ' : '') +
+                    (isSelected ? 'selected ' : '') + (l.locked ? 'locked ' : '') +
                     (l.type === 'text' ? 'bg-cyan-950/85 border-cyan-400/50 text-cyan-200' : 'bg-slate-900/80 border-slate-600/60 text-white');
-                el.style.left = l.x + '%';
-                el.style.top = l.y + '%';
-                el.style.width = l.w + '%';
-                el.style.height = l.h + '%';
+                el.style.left = l.x + '%'; el.style.top = l.y + '%'; el.style.width = l.w + '%'; el.style.height = l.h + '%';
                 el.style.transform = `rotate(${l.rot || 0}deg)`;
                 el.style.filter = `brightness(${l.bright}%) contrast(${l.contrast}%) hue-rotate(${l.hue}deg)`;
-
-                if (l.type === 'text') {
-                    el.innerHTML = `<div class="overflow-hidden h-full flex items-center"><div class="ticker-track font-bold">${escapeHtml(l.text)}</div></div>`;
-                } else {
-                    el.innerHTML = `<div class="overflow-hidden h-full"><div class="text-[10px] font-extrabold text-indigo-300 mb-0.5">${escapeHtml(l.title)}</div><div class="whitespace-pre-line text-[11px] leading-snug">${escapeHtml(l.text)}</div></div>`;
-                }
+                el.innerHTML = l.type === 'text'
+                    ? `<div class="overflow-hidden h-full flex items-center"><div class="ticker-track font-bold">${escapeHtml(l.text)}</div></div>`
+                    : `<div class="overflow-hidden h-full"><div class="text-[10px] font-extrabold text-indigo-300 mb-0.5">${escapeHtml(l.title)}</div><div class="whitespace-pre-line text-[11px] leading-snug">${escapeHtml(l.text)}</div></div>`;
 
                 if (isSelected && !document.body.classList.contains('viewer-mode')) {
                     const bar = document.createElement('div');
                     bar.className = 'layer-toolbar';
-                    bar.innerHTML = `
-                        <button type="button" data-tool="lock" title="Kunci">${l.locked ? '🔓' : '🔒'}</button>
-                        <button type="button" data-tool="rot" title="Putar 15°">↻</button>
-                        <button type="button" data-tool="del" title="Hapus">🗑</button>
-                    `;
+                    bar.innerHTML = `<button type="button" data-tool="lock">${l.locked ? '🔓' : '🔒'}</button><button type="button" data-tool="rot">↻</button><button type="button" data-tool="del">🗑</button>`;
                     bar.addEventListener('pointerdown', e => e.stopPropagation());
                     bar.querySelector('[data-tool="lock"]').addEventListener('click', e => { e.stopPropagation(); l.locked = !l.locked; saveState(); renderStage(); });
                     bar.querySelector('[data-tool="rot"]').addEventListener('click', e => { e.stopPropagation(); pushUndo(); l.rot = ((l.rot || 0) + 15) % 360; saveState(); renderStage(); });
                     bar.querySelector('[data-tool="del"]').addEventListener('click', e => { e.stopPropagation(); if (state.layers.length <= 1) return; pushUndo(); state.layers = state.layers.filter(x => x.id !== l.id); state.selectedId = state.layers[0].id; saveState(); renderStage(); });
                     el.appendChild(bar);
                 }
-
                 if (!l.locked && !document.body.classList.contains('viewer-mode')) {
-                    const rh = document.createElement('div');
-                    rh.className = 'resize-handle';
-                    rh.addEventListener('pointerdown', e => startResize(e, l));
-                    el.appendChild(rh);
+                    const rh = document.createElement('div'); rh.className = 'resize-handle';
+                    rh.addEventListener('pointerdown', e => startResize(e, l)); el.appendChild(rh);
                 }
-
                 el.addEventListener('pointerdown', e => {
                     if (e.target.classList.contains('resize-handle') || e.target.closest('.layer-toolbar')) return;
-                    state.selectedId = l.id;
-                    syncInspector();
-                    renderStage();
+                    state.selectedId = l.id; syncInspector(); renderStage();
                     if (!l.locked && !document.body.classList.contains('viewer-mode')) startDrag(e, l);
                 });
                 stage.appendChild(el);
             });
-            renderLayerList();
-            syncInspector();
+            renderLayerList(); syncInspector();
         }
 
         function startDrag(e, l) {
             const rect = document.getElementById('canvasStage').getBoundingClientRect();
-            const sx = e.clientX, sy = e.clientY, ox = l.x, oy = l.y;
-            pushUndo();
-            const onMove = ev => {
-                l.x = Math.max(0, Math.min(95 - l.w, ox + ((ev.clientX - sx) / rect.width) * 100));
-                l.y = Math.max(0, Math.min(95 - l.h, oy + ((ev.clientY - sy) / rect.height) * 100));
-                renderStage();
-            };
-            const onUp = () => {
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
-                saveState();
-            };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
+            const sx = e.clientX, sy = e.clientY, ox = l.x, oy = l.y; pushUndo();
+            const onMove = ev => { l.x = Math.max(0, Math.min(95 - l.w, ox + ((ev.clientX - sx) / rect.width) * 100)); l.y = Math.max(0, Math.min(95 - l.h, oy + ((ev.clientY - sy) / rect.height) * 100)); renderStage(); };
+            const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); saveState(); };
+            window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
         }
 
         function startResize(e, l) {
             e.stopPropagation();
             const rect = document.getElementById('canvasStage').getBoundingClientRect();
-            const sx = e.clientX, sy = e.clientY, ow = l.w, oh = l.h;
-            pushUndo();
-            const onMove = ev => {
-                l.w = Math.max(12, Math.min(100 - l.x, ow + ((ev.clientX - sx) / rect.width) * 100));
-                l.h = Math.max(8, Math.min(100 - l.y, oh + ((ev.clientY - sy) / rect.height) * 100));
-                renderStage();
-            };
-            const onUp = () => {
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
-                saveState();
-            };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
+            const sx = e.clientX, sy = e.clientY, ow = l.w, oh = l.h; pushUndo();
+            const onMove = ev => { l.w = Math.max(12, Math.min(100 - l.x, ow + ((ev.clientX - sx) / rect.width) * 100)); l.h = Math.max(8, Math.min(100 - l.y, oh + ((ev.clientY - sy) / rect.height) * 100)); renderStage(); };
+            const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); saveState(); };
+            window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
         }
 
         function renderLayerList() {
             const box = document.getElementById('stab-layers');
             if (!box) return;
-            box.innerHTML = state.layers.map(l => `
-                <div onclick="selectLayer('${l.id}')" class="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${l.id === state.selectedId ? 'bg-indigo-950 border border-indigo-400' : 'bg-ks-card border border-ks-border'}">
-                    <span class="font-bold">${escapeHtml(l.title)}</span>
-                    <span class="text-[10px] text-slate-400">${l.locked ? '🔒' : '✎'}</span>
-                </div>
-            `).join('');
+            box.innerHTML = state.layers.map(l => `<div onclick="selectLayer('${l.id}')" class="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${l.id === state.selectedId ? 'bg-indigo-950 border border-indigo-400' : 'bg-ks-card border border-ks-border'}"><span class="font-bold">${escapeHtml(l.title)}</span><span class="text-[10px] text-slate-400">${l.locked ? '🔒' : '✎'}</span></div>`).join('');
         }
         window.selectLayer = id => { state.selectedId = id; renderStage(); };
 
         function syncInspector() {
-            const l = getSelectedLayer();
-            if (!l) return;
+            const l = getSelectedLayer(); if (!l) return;
             document.getElementById('inspectorTitle').textContent = l.title;
-            document.getElementById('rngBright').value = l.bright;
-            document.getElementById('valBright').textContent = l.bright;
-            document.getElementById('rngContrast').value = l.contrast;
-            document.getElementById('valContrast').textContent = l.contrast;
-            document.getElementById('rngHue').value = l.hue;
-            document.getElementById('valHue').textContent = l.hue;
-            document.getElementById('inpX').value = Math.round(l.x);
-            document.getElementById('inpY').value = Math.round(l.y);
-            document.getElementById('inpW').value = Math.round(l.w);
-            document.getElementById('inpH').value = Math.round(l.h);
-            document.getElementById('inpText').value = l.text;
-            document.getElementById('selTrigger').value = l.trigger || 'none';
-            document.getElementById('chkLock').checked = !!l.locked;
-            document.getElementById('chkVisible').checked = l.visible !== false;
+            document.getElementById('rngBright').value = l.bright; document.getElementById('valBright').textContent = l.bright;
+            document.getElementById('rngContrast').value = l.contrast; document.getElementById('valContrast').textContent = l.contrast;
+            document.getElementById('rngHue').value = l.hue; document.getElementById('valHue').textContent = l.hue;
+            document.getElementById('inpX').value = Math.round(l.x); document.getElementById('inpY').value = Math.round(l.y);
+            document.getElementById('inpW').value = Math.round(l.w); document.getElementById('inpH').value = Math.round(l.h);
+            document.getElementById('inpText').value = l.text; document.getElementById('selTrigger').value = l.trigger || 'none';
+            document.getElementById('chkLock').checked = !!l.locked; document.getElementById('chkVisible').checked = l.visible !== false;
         }
 
         function setWsBadge(mode) {
@@ -538,54 +452,43 @@
         }
         window.ketelConnectWs = connectWs;
 
-        // Audio Mixer (Volume Internal Game & Musik Internal App ke-2)
         function applyAudioSplit() {
-            const rngGame = document.getElementById('rngGameVol');
-            const rngApp2 = document.getElementById('rngApp2Vol');
-            const chkGame = document.getElementById('chkMuteGame');
-            const chkApp2 = document.getElementById('chkMuteApp2');
-            const lblGame = document.getElementById('valGameVol');
-            const lblApp2 = document.getElementById('valApp2Vol');
-            if (!rngGame || !rngApp2) return;
-
+            const rngGame = document.getElementById('rngGameVol'), rngApp2 = document.getElementById('rngApp2Vol');
+            const chkGame = document.getElementById('chkMuteGame'), chkApp2 = document.getElementById('chkMuteApp2');
             const gameVol = chkGame?.checked ? 0 : Number(rngGame.value || 0);
             const app2Vol = chkApp2?.checked ? 0 : Number(rngApp2.value || 0);
-            if (lblGame) lblGame.textContent = gameVol + '%';
-            if (lblApp2) lblApp2.textContent = app2Vol + '%';
-
-            try {
-                localStorage.setItem(AUDIO_KEY, JSON.stringify({
-                    game: Number(rngGame.value || 0),
-                    app2: Number(rngApp2.value || 0),
-                    muteGame: !!chkGame?.checked,
-                    muteApp2: !!chkApp2?.checked
-                }));
-            } catch (_) {}
-
-            document.querySelectorAll('audio[data-channel="game"], video[data-channel="game"]').forEach(el => { el.volume = gameVol / 100; });
-            document.querySelectorAll('audio[data-channel="app2"], video[data-channel="app2"]').forEach(el => { el.volume = app2Vol / 100; });
-
+            document.getElementById('valGameVol').textContent = gameVol + '%';
+            document.getElementById('valApp2Vol').textContent = app2Vol + '%';
+            try { localStorage.setItem(AUDIO_KEY, JSON.stringify({ game: Number(rngGame.value || 0), app2: Number(rngApp2.value || 0), muteGame: !!chkGame?.checked, muteApp2: !!chkApp2?.checked })); } catch (_) {}
             try { window.AndroidAudio?.setGameVolume?.(gameVol); } catch (_) {}
             try { window.AndroidAudio?.setSecondAppMusicVolume?.(app2Vol); } catch (_) {}
         }
 
         function initAudioSplit() {
             try {
-                const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || 'null');
-                if (saved) {
-                    if (typeof saved.game === 'number') document.getElementById('rngGameVol').value = saved.game;
-                    if (typeof saved.app2 === 'number') document.getElementById('rngApp2Vol').value = saved.app2;
-                    document.getElementById('chkMuteGame').checked = !!saved.muteGame;
-                    document.getElementById('chkMuteApp2').checked = !!saved.muteApp2;
+                const s = JSON.parse(localStorage.getItem(AUDIO_KEY) || 'null');
+                if (s) {
+                    if (typeof s.game === 'number') document.getElementById('rngGameVol').value = s.game;
+                    if (typeof s.app2 === 'number') document.getElementById('rngApp2Vol').value = s.app2;
+                    document.getElementById('chkMuteGame').checked = !!s.muteGame;
+                    document.getElementById('chkMuteApp2').checked = !!s.muteApp2;
                 }
             } catch (_) {}
             ['rngGameVol', 'rngApp2Vol', 'chkMuteGame', 'chkMuteApp2'].forEach(id => {
-                const el = document.getElementById(id);
-                el?.addEventListener('input', applyAudioSplit);
-                el?.addEventListener('change', applyAudioSplit);
+                document.getElementById(id)?.addEventListener('input', applyAudioSplit);
+                document.getElementById(id)?.addEventListener('change', applyAudioSplit);
             });
             applyAudioSplit();
         }
+
+        window.ketelNativeSync = cfg => {
+            if (!cfg) return;
+            if (typeof cfg.gameVolume === 'number') document.getElementById('rngGameVol').value = cfg.gameVolume;
+            if (typeof cfg.secondAppMusicVolume === 'number') document.getElementById('rngApp2Vol').value = cfg.secondAppMusicVolume;
+            if (cfg.viewerWsUrl) document.getElementById('viewerWsServerInput').value = cfg.viewerWsUrl;
+            if (typeof cfg.viewerCount === 'number') document.getElementById('headerViewers').textContent = cfg.viewerCount.toLocaleString('id-ID');
+            applyAudioSplit();
+        };
 
         document.getElementById('connectWsBtn').addEventListener('click', connectWs);
         document.getElementById('saveStreamKeysBtn').addEventListener('click', () => {
@@ -594,146 +497,90 @@
             saveState();
             const url = buildWsUrl();
             if (url && window.AndroidAudio?.setViewerWsUrl) { try { window.AndroidAudio.setViewerWsUrl(url); } catch (_) {} }
-            connectWs();
-            toast('Tersimpan');
+            connectWs(); toast('Tersimpan');
         });
-
         document.getElementById('addElementBtn').addEventListener('click', () => document.getElementById('elementPopup').classList.toggle('hidden'));
-        document.querySelectorAll('#elementPopup [data-add]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                pushUndo();
-                const type = btn.dataset.add;
-                const id = 'l_' + Date.now();
-                state.layers.push({
-                    id, type, title: btn.textContent.trim(), x: 18, y: 24, w: 34, h: 20,
-                    text: type === 'text' ? 'Running Text Baru' : `${btn.textContent.trim()} siap`,
-                    trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true
-                });
-                state.selectedId = id;
-                document.getElementById('elementPopup').classList.add('hidden');
-                saveState();
-                renderStage();
-            });
-        });
-
+        document.querySelectorAll('#elementPopup [data-add]').forEach(btn => btn.addEventListener('click', () => {
+            pushUndo(); const type = btn.dataset.add, id = 'l_' + Date.now();
+            state.layers.push({ id, type, title: btn.textContent.trim(), x: 18, y: 24, w: 34, h: 20, text: type === 'text' ? 'Running Text Baru' : `${btn.textContent.trim()} siap`, trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true });
+            state.selectedId = id; document.getElementById('elementPopup').classList.add('hidden'); saveState(); renderStage();
+        }));
         document.querySelectorAll('.itab').forEach(b => b.addEventListener('click', () => {
             document.querySelectorAll('.itab').forEach(x => x.className = 'itab py-1.5 rounded-lg text-slate-400');
             b.className = 'itab py-1.5 rounded-lg bg-indigo-600 text-white';
             document.querySelectorAll('.itab-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById('itab-' + b.dataset.itab).classList.remove('hidden');
         }));
-
         document.querySelectorAll('.isub').forEach(b => b.addEventListener('click', () => {
             document.querySelectorAll('.isub').forEach(x => x.className = 'isub py-1.5 rounded-lg bg-ks-card text-slate-400');
             b.className = 'isub py-1.5 rounded-lg bg-slate-700 text-white';
             ['adj', 'trans', 'cover'].forEach(k => document.getElementById('isub-' + k).classList.toggle('hidden', k !== b.dataset.sub));
         }));
-
-        ['rngBright', 'rngContrast', 'rngHue'].forEach((id, idx) => {
-            document.getElementById(id).addEventListener('input', e => {
-                const l = getSelectedLayer(); if (!l) return;
-                const val = Number(e.target.value);
-                if (idx === 0) { l.bright = val; document.getElementById('valBright').textContent = val; }
-                if (idx === 1) { l.contrast = val; document.getElementById('valContrast').textContent = val; }
-                if (idx === 2) { l.hue = val; document.getElementById('valHue').textContent = val; }
-                saveState(); renderStage();
-            });
-        });
-
-        ['inpX', 'inpY', 'inpW', 'inpH'].forEach(id => {
-            document.getElementById(id).addEventListener('change', e => {
-                const l = getSelectedLayer(); if (!l) return;
-                const v = Number(e.target.value) || 0;
-                if (id === 'inpX') l.x = v; if (id === 'inpY') l.y = v; if (id === 'inpW') l.w = v; if (id === 'inpH') l.h = v;
-                saveState(); renderStage();
-            });
-        });
-
+        ['rngBright', 'rngContrast', 'rngHue'].forEach((id, idx) => document.getElementById(id).addEventListener('input', e => {
+            const l = getSelectedLayer(); if (!l) return; const val = Number(e.target.value);
+            if (idx === 0) { l.bright = val; document.getElementById('valBright').textContent = val; }
+            if (idx === 1) { l.contrast = val; document.getElementById('valContrast').textContent = val; }
+            if (idx === 2) { l.hue = val; document.getElementById('valHue').textContent = val; }
+            saveState(); renderStage();
+        }));
+        ['inpX', 'inpY', 'inpW', 'inpH'].forEach(id => document.getElementById(id).addEventListener('change', e => {
+            const l = getSelectedLayer(); if (!l) return; const v = Number(e.target.value) || 0;
+            if (id === 'inpX') l.x = v; if (id === 'inpY') l.y = v; if (id === 'inpW') l.w = v; if (id === 'inpH') l.h = v;
+            saveState(); renderStage();
+        }));
         document.getElementById('inpText').addEventListener('input', e => { const l = getSelectedLayer(); if (l) { l.text = e.target.value; saveState(); renderStage(); } });
         document.getElementById('selTrigger').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.trigger = e.target.value; saveState(); } });
         document.getElementById('chkLock').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.locked = e.target.checked; saveState(); renderStage(); } });
         document.getElementById('chkVisible').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.visible = e.target.checked; saveState(); renderStage(); } });
-
         document.getElementById('toggleLockBtn').addEventListener('click', () => { const l = getSelectedLayer(); if (l) { l.locked = !l.locked; saveState(); renderStage(); toast(l.locked ? 'Layer dikunci' : 'Layer dibuka'); } });
         document.getElementById('dupLayerBtn').addEventListener('click', () => { const l = getSelectedLayer(); if (!l) return; pushUndo(); const c = { ...l, id: 'l_' + Date.now(), x: Math.min(80, l.x + 4), y: Math.min(80, l.y + 4) }; state.layers.push(c); state.selectedId = c.id; saveState(); renderStage(); });
         document.getElementById('delLayerBtn').addEventListener('click', () => { if (state.layers.length <= 1) return; pushUndo(); state.layers = state.layers.filter(x => x.id !== state.selectedId); state.selectedId = state.layers[0].id; saveState(); renderStage(); });
         document.getElementById('undoBtn').addEventListener('click', () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(state.layers)); state.layers = JSON.parse(undoStack.pop()); saveState(); renderStage(); });
         document.getElementById('redoBtn').addEventListener('click', () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(state.layers)); state.layers = JSON.parse(redoStack.pop()); saveState(); renderStage(); });
-
         document.getElementById('moreMenuBtn').addEventListener('click', () => document.getElementById('moreMenuDropdown').classList.toggle('hidden'));
         document.querySelectorAll('#moreMenuDropdown [data-action]').forEach(btn => btn.addEventListener('click', () => {
-            const act = btn.dataset.action;
-            document.getElementById('moreMenuDropdown').classList.add('hidden');
+            const act = btn.dataset.action; document.getElementById('moreMenuDropdown').classList.add('hidden');
             if (act === 'rename') { const n = prompt('Nama Preset:', state.presetName); if (n) { state.presetName = n; document.getElementById('presetTitleLabel').textContent = n; saveState(); } }
             if (act === 'duplicate') { state.presetName += ' Copy'; document.getElementById('presetTitleLabel').textContent = state.presetName; saveState(); toast('Preset diduplikasi'); }
             if (act === 'export') { navigator.clipboard?.writeText(JSON.stringify(state, null, 2)); toast('JSON preset disalin'); }
             if (act === 'saveas') { saveState(); toast('Preset tersimpan'); }
             if (act === 'help') toast('Drag layer di kanvas, atur filter di kanan, lalu klik Sambungkan WS');
         }));
-
         function renderMarketplace(cat = 'all') {
-            const grid = document.getElementById('marketplaceGrid');
-            grid.innerHTML = Object.entries(PRESETS).filter(([, p]) => cat === 'all' || p.cat === cat).map(([key, p]) => `
-                <div onclick="pickMarket('${key}')" class="p-3 rounded-xl cursor-pointer border ${selectedMarketplaceKey === key ? 'border-ks-cyan bg-indigo-950/60' : 'border-ks-border bg-ks-card'}">
-                    <div class="text-xs font-extrabold text-white">${p.name}</div>
-                    <div class="text-[10px] text-slate-400 mt-1">Kategori: ${p.cat} • ${p.layers.length} layer</div>
-                </div>
-            `).join('');
+            document.getElementById('marketplaceGrid').innerHTML = Object.entries(PRESETS).filter(([, p]) => cat === 'all' || p.cat === cat).map(([key, p]) => `<div onclick="pickMarket('${key}')" class="p-3 rounded-xl cursor-pointer border ${selectedMarketplaceKey === key ? 'border-ks-cyan bg-indigo-950/60' : 'border-ks-border bg-ks-card'}"><div class="text-xs font-extrabold text-white">${p.name}</div><div class="text-[10px] text-slate-400 mt-1">Kategori: ${p.cat} • ${p.layers.length} layer</div></div>`).join('');
         }
         window.pickMarket = k => { selectedMarketplaceKey = k; renderMarketplace(); };
         document.getElementById('openMarketplaceBtn').addEventListener('click', () => { renderMarketplace('all'); document.getElementById('marketplaceModal').classList.remove('hidden'); });
         document.getElementById('closeMarketplaceBtn').addEventListener('click', () => document.getElementById('marketplaceModal').classList.add('hidden'));
         document.querySelectorAll('.mcat').forEach(b => b.addEventListener('click', () => renderMarketplace(b.dataset.cat)));
         document.getElementById('applyMarketplaceBtn').addEventListener('click', () => {
-            pushUndo();
-            const p = PRESETS[selectedMarketplaceKey];
-            state.layers = JSON.parse(JSON.stringify(p.layers));
-            state.presetName = p.name;
-            state.selectedId = state.layers[0]?.id || '';
-            document.getElementById('presetTitleLabel').textContent = state.presetName;
-            document.getElementById('marketplaceModal').classList.add('hidden');
-            saveState(); renderStage(); toast('Preset diterapkan');
+            pushUndo(); const p = PRESETS[selectedMarketplaceKey]; state.layers = JSON.parse(JSON.stringify(p.layers)); state.presetName = p.name; state.selectedId = state.layers[0]?.id || '';
+            document.getElementById('presetTitleLabel').textContent = state.presetName; document.getElementById('marketplaceModal').classList.add('hidden'); saveState(); renderStage(); toast('Preset diterapkan');
         });
-
         document.querySelectorAll('.stab').forEach(b => b.addEventListener('click', () => {
             document.querySelectorAll('.stab').forEach(x => x.className = 'stab px-4 py-2.5 border-b-2 border-transparent text-zinc-400 shrink-0');
             b.className = 'stab px-4 py-2.5 border-b-2 border-ks-cyan text-ks-cyan shrink-0';
             document.querySelectorAll('.stab-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById('stab-' + b.dataset.stab).classList.remove('hidden');
         }));
-
-        document.getElementById('viewerModeBtn').addEventListener('click', () => {
-            document.body.classList.toggle('viewer-mode');
-            renderStage();
-        });
-
+        document.getElementById('viewerModeBtn').addEventListener('click', () => { document.body.classList.toggle('viewer-mode'); renderStage(); });
         document.getElementById('toggleLiveBtn').addEventListener('click', () => {
-            isLive = !isLive;
-            document.getElementById('toggleLiveBtn').textContent = isLive ? '⏹' : '▶';
-            clearInterval(window._clk);
+            isLive = !isLive; document.getElementById('toggleLiveBtn').textContent = isLive ? '⏹' : '▶'; clearInterval(window._clk);
             if (isLive) {
                 window._clk = setInterval(() => {
-                    sec++;
-                    const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-                    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-                    const s = String(sec % 60).padStart(2, '0');
+                    sec++; const h = String(Math.floor(sec / 3600)).padStart(2, '0'), m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0'), s = String(sec % 60).padStart(2, '0');
                     document.getElementById('liveClockLabel').textContent = `${h}:${m}:${s}`;
                     state.layers.filter(l => l.type === 'subethon').forEach(l => l.text = `Subethon: ${h}:${m}:${s}`);
                 }, 1000);
                 if (buildWsUrl()) connectWs();
             }
         });
-
         window.onload = () => {
-            try {
-                const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-                if (raw?.layers?.length) state = { ...state, ...raw };
-            } catch (_) {}
+            try { const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (raw?.layers?.length) state = { ...state, ...raw }; } catch (_) {}
             document.getElementById('presetTitleLabel').textContent = state.presetName;
             document.getElementById('tiktokUsernameInput').value = state.username || '';
             document.getElementById('viewerWsServerInput').value = state.wsUrl || 'ws://127.0.0.1:3000';
-            initAudioSplit();
-            renderStage();
+            initAudioSplit(); renderStage();
             if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
             if (buildWsUrl()) connectWs();
         };
