@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KetelStream Studio — Multistreaming, Overlay &amp; Donasi DANA</title>
+    <title>KetelStream Studio — Editor Overlay &amp; Multistream</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -28,549 +28,713 @@
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: #06070d; }
         ::-webkit-scrollbar-thumb { background: #262e4d; border-radius: 9999px; }
-        .animate-live { animation: livePulse 1.5s infinite; }
-        @keyframes livePulse {
-            0%, 100% { opacity: 1; box-shadow: 0 0 14px rgba(255, 46, 76, 0.75); }
-            50% { opacity: 0.7; box-shadow: 0 0 4px rgba(255, 46, 76, 0.25); }
-        }
-        .ticker-track { display: inline-block; white-space: nowrap; animation: marquee var(--ticker-speed, 24s) linear infinite; }
+        .ticker-track { display: inline-block; white-space: nowrap; animation: marquee 22s linear infinite; }
         @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
-        .preset-cyberpunk { border: 2px solid #00f0ff; box-shadow: inset 0 0 24px rgba(0, 240, 255, 0.28), 0 0 24px rgba(168, 85, 247, 0.4); }
-        .preset-neon-purple { border: 2px solid #c084fc; box-shadow: inset 0 0 24px rgba(168, 85, 247, 0.35), 0 0 24px rgba(236, 72, 153, 0.32); }
-        .preset-esports-gold { border: 2px solid #fbbf24; box-shadow: inset 0 0 24px rgba(251, 191, 36, 0.24), 0 0 22px rgba(245, 158, 11, 0.3); }
-        .preset-minimal-dark { border: 1px solid #334155; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65); }
-        .draggable { touch-action: none; user-select: none; cursor: grab; }
-        .draggable:active { cursor: grabbing; }
-        .viewer-mode #studioControlsSection,
-        .viewer-mode #relayBar,
-        .viewer-mode #topStreamerBar,
-        .viewer-mode .overlay-edit-only { display: none !important; }
+        .canvas-stage {
+            position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+            background: radial-gradient(circle at 20% 20%, #162247 0%, #090c17 65%, #05060b 100%);
+            border: 2px solid #4f46e5; border-radius: 14px; user-select: none; touch-action: none;
+        }
+        .layer-item {
+            position: absolute; border: 1.5px solid transparent; border-radius: 10px;
+            cursor: grab; touch-action: none; box-sizing: border-box;
+        }
+        .layer-item:active { cursor: grabbing; }
+        .layer-item.selected { border-color: #60a5fa; box-shadow: 0 0 0 1px rgba(96,165,250,0.45); }
+        .layer-item.locked { border-style: dashed; border-color: #f59e0b; }
+        .resize-handle {
+            position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px;
+            background: #3b82f6; border: 2px solid #fff; border-radius: 3px; cursor: nwse-resize;
+        }
+        .layer-toolbar {
+            position: absolute; top: 0; left: calc(100% + 8px); z-index: 35;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .layer-toolbar button {
+            width: 32px; height: 32px; border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(148, 163, 184, 0.35);
+            color: #f8fafc; font-size: 12px; display: flex; align-items: center; justify-content: center;
+        }
+        .viewer-mode #topEditorBar,
+        .viewer-mode #inspectorDrawer,
+        .viewer-mode #bottomDock,
+        .viewer-mode #studioTabsSection,
+        .viewer-mode .layer-toolbar,
+        .viewer-mode .resize-handle { display: none !important; }
     </style>
 </head>
 <body class="bg-ks-bg text-slate-100 font-sans antialiased min-h-screen flex flex-col">
 
-    <header class="bg-ks-panel/95 backdrop-blur-md border-b border-ks-border sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-ks-cyan via-ks-blue to-ks-purple flex items-center justify-center shrink-0">
-                    <i data-lucide="radio" class="w-5 h-5 text-white"></i>
-                </div>
-                <div class="leading-tight">
-                    <h1 class="font-extrabold text-base sm:text-lg text-white">Ketel<span class="text-ks-cyan">Stream</span> <span class="text-xs font-bold text-ks-purple">Studio</span></h1>
-                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
-                        <span id="headerStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-                        <span id="headerStatusText" class="font-bold text-slate-400">OFFLINE</span>
-                        <span>•</span>
-                        <span id="liveTimer" class="font-mono text-slate-200">00:00:00</span>
-                        <span>•</span>
-                        <span class="font-mono text-ks-cyan"><span id="headerViewers">0</span> penonton</span>
-                        <span id="wsStatusBadge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-zinc-400">WS OFF</span>
-                    </div>
-                </div>
+    <!-- Top Editor Bar -->
+    <header id="topEditorBar" class="sticky top-0 z-40 bg-ks-panel/95 backdrop-blur border-b border-ks-border px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+            <button type="button" id="undoBtn" title="Undo" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-slate-200">↩</button>
+            <button type="button" id="redoBtn" title="Redo" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-slate-200">↪</button>
+            <div class="bg-ks-card border border-ks-border rounded-xl px-3 py-1.5 leading-tight">
+                <div id="presetTitleLabel" class="text-xs font-extrabold text-white">Preset Pertama</div>
+                <div id="presetMetaLabel" class="text-[10px] text-slate-400">2400×1080 • Tersimpan</div>
             </div>
-            <div class="flex items-center gap-2">
-                <button type="button" id="viewerModeBtn" class="px-3 py-2 rounded-xl bg-ks-card border border-ks-border text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <i data-lucide="eye" class="w-4 h-4 text-ks-cyan"></i><span>Mode Penonton</span>
-                </button>
-                <button type="button" id="toggleLiveBtn" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-ks-purple via-ks-blue to-ks-cyan text-white text-xs font-extrabold flex items-center gap-1.5">
-                    <i data-lucide="play-circle" class="w-4 h-4"></i><span>Mulai Multistream</span>
-                </button>
-            </div>
+            <button type="button" id="savePresetQuickBtn" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-emerald-400 font-bold">✓</button>
         </div>
 
-        <div id="relayBar" class="border-t border-ks-border/70 bg-ks-bg/80 px-3 sm:px-5 py-1.5 flex flex-wrap items-center gap-2 text-[11px]">
-            <span class="text-zinc-400 font-semibold flex items-center gap-1"><i data-lucide="wifi" class="w-3.5 h-3.5 text-ks-green"></i> Relay:</span>
-            <span id="pill-youtube" class="px-2 py-0.5 rounded-full bg-ks-card border border-ks-border text-zinc-300 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> YouTube</span>
-            <span id="pill-tiktok" class="px-2 py-0.5 rounded-full bg-ks-card border border-ks-border text-zinc-300 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> TikTok</span>
-            <span id="pill-twitch" class="px-2 py-0.5 rounded-full bg-ks-card border border-ks-border text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> Twitch</span>
-            <span id="pill-kick" class="px-2 py-0.5 rounded-full bg-ks-card border border-ks-border text-zinc-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Kick</span>
+        <div class="flex items-center gap-1.5">
+            <span id="wsStatusBadge" class="text-[10px] font-extrabold px-2 py-1 rounded-lg bg-slate-800 text-zinc-400">WS OFF</span>
+            <span class="text-[10px] font-mono px-2 py-1 rounded-lg bg-ks-card border border-ks-border text-ks-cyan">👁 <span id="headerViewers">0</span></span>
+            <button type="button" id="toggleLiveBtn" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-white">▶</button>
+            <button type="button" id="toggleLockBtn" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-amber-300">🔒</button>
+            <div class="relative">
+                <button type="button" id="moreMenuBtn" class="w-9 h-9 rounded-xl bg-ks-card border border-ks-border flex items-center justify-center text-white font-bold">⋮</button>
+                <div id="moreMenuDropdown" class="hidden absolute right-0 mt-1.5 w-48 bg-ks-panel border border-ks-border rounded-xl shadow-2xl py-1 z-50 text-xs">
+                    <button type="button" data-action="rename" class="w-full text-left px-3 py-2 hover:bg-ks-card">Pengaturan Preset</button>
+                    <button type="button" data-action="duplicate" class="w-full text-left px-3 py-2 hover:bg-ks-card">Duplikat Preset</button>
+                    <button type="button" data-action="export" class="w-full text-left px-3 py-2 hover:bg-ks-card">Ekspor Tampilan</button>
+                    <button type="button" data-action="saveas" class="w-full text-left px-3 py-2 hover:bg-ks-card">Simpan Sebagai...</button>
+                    <button type="button" data-action="help" class="w-full text-left px-3 py-2 hover:bg-ks-card text-ks-cyan">Bantuan</button>
+                </div>
+            </div>
+            <button type="button" id="viewerModeBtn" class="px-2.5 py-2 rounded-xl bg-ks-card border border-ks-border text-[11px] font-bold text-ks-cyan">Mode Penonton</button>
         </div>
     </header>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
-        <div id="topStreamerBar" class="bg-ks-panel border border-ks-border rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="font-extrabold text-ks-gold flex items-center gap-1"><i data-lucide="crown" class="w-4 h-4"></i> TOP STREAMER:</span>
-                <span class="px-2 py-0.5 rounded-md bg-ks-card border border-ks-border text-slate-200">🥇 BimaProID <strong class="text-ks-gold">4.8K</strong></span>
-                <span class="px-2 py-0.5 rounded-md bg-ks-card border border-ks-border text-slate-200">🥈 SintaFPS <strong class="text-ks-cyan">3.2K</strong></span>
-                <span class="px-2 py-0.5 rounded-md bg-ks-card border border-ks-border text-slate-200">🥉 KetelStream <strong class="text-ks-purple">1.4K</strong></span>
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Area Kanvas + Pop-up Elemen + Bottom Dock -->
+        <div class="lg:col-span-8 space-y-3 relative">
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 font-semibold">Preset Tampilan Live • 2400×1080</span>
+                <span id="liveClockLabel" class="font-mono text-slate-300">00:00:00</span>
             </div>
+
+            <div class="relative">
+                <div id="canvasStage" class="canvas-stage"></div>
+
+                <!-- Pop-up + Elemen -->
+                <div id="elementPopup" class="hidden absolute left-2 bottom-16 z-30 w-56 bg-ks-panel/95 border border-ks-border rounded-2xl p-2 shadow-2xl space-y-1 text-xs">
+                    <button type="button" data-add="text" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">Tt Teks / Running Text</button>
+                    <button type="button" data-add="chat" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">💬 Kolom Chat</button>
+                    <button type="button" data-add="goal" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">🎯 Goal / Target</button>
+                    <button type="button" data-add="leaderboard" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">☰ Leaderboard</button>
+                    <button type="button" data-add="cam" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">🎥 Kamera / Live Cam</button>
+                    <button type="button" data-add="alert" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">🌹 Alert Gift</button>
+                    <button type="button" data-add="subethon" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">⏱ Subethon Timer</button>
+                    <button type="button" data-add="widget" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-ks-card font-semibold">☺ Stiker &amp; Widget</button>
+                </div>
+            </div>
+
+            <!-- Bottom Dock -->
+            <div id="bottomDock" class="flex flex-wrap items-center gap-2">
+                <button type="button" id="addElementBtn" class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg">+ Elemen</button>
+                <button type="button" id="openMarketplaceBtn" class="px-4 py-2.5 rounded-2xl bg-ks-card border border-ks-border text-white text-xs font-extrabold flex items-center gap-1.5">🏪 Marketplace</button>
+                <button type="button" id="toggleLayersBtn" class="w-10 h-10 rounded-full bg-ks-card border border-ks-border flex items-center justify-center text-slate-200" title="Layers">❖</button>
+                <button type="button" id="quickSearchBtn" class="w-10 h-10 rounded-full bg-ks-card border border-ks-border flex items-center justify-center text-slate-200" title="Cari Layer">🔍</button>
+            </div>
+
+            <!-- Tab Studio: WS & RTMP, Audio Mixer, Layers -->
+            <section id="studioTabsSection" class="bg-ks-panel border border-ks-border rounded-2xl overflow-hidden">
+                <div class="flex overflow-x-auto border-b border-ks-border bg-ks-card/60 text-xs font-bold">
+                    <button type="button" data-stab="ws" class="stab px-4 py-2.5 border-b-2 border-ks-cyan text-ks-cyan shrink-0">Koneksi WS &amp; RTMP</button>
+                    <button type="button" data-stab="audio" class="stab px-4 py-2.5 border-b-2 border-transparent text-zinc-400 shrink-0">Audio Mixer</button>
+                    <button type="button" data-stab="layers" class="stab px-4 py-2.5 border-b-2 border-transparent text-zinc-400 shrink-0">Daftar Layer</button>
+                </div>
+
+                <div id="stab-ws" class="stab-panel p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-extrabold text-white">WebSocket TikTok Relay &amp; Stream Key</div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="connectWsBtn" onclick="window.ketelConnectWs && window.ketelConnectWs()" class="px-3 py-1.5 rounded-xl bg-ks-card border border-ks-cyan/60 text-ks-cyan text-xs font-extrabold">Sambungkan WS</button>
+                            <button type="button" id="saveStreamKeysBtn" class="px-3.5 py-1.5 rounded-xl bg-ks-purple text-white text-xs font-extrabold">Simpan Semua</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="text-[10px] text-zinc-400 block mb-1">Username TikTok (tanpa @)</label>
+                            <input id="tiktokUsernameInput" type="text" placeholder="username_tiktok" class="w-full bg-ks-card border border-ks-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-zinc-400 block mb-1">URL WebSocket (server.js)</label>
+                            <input id="viewerWsServerInput" type="text" value="ws://127.0.0.1:3000" class="w-full bg-ks-card border border-ks-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-200 outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div class="bg-ks-card border border-ks-border rounded-xl p-2.5 space-y-1.5">
+                            <div class="flex justify-between font-bold"><span>YouTube RTMP</span><label><input id="en-youtube" type="checkbox" checked> Aktif</label></div>
+                            <input id="url-youtube" type="text" value="rtmp://a.rtmp.youtube.com/live2" class="w-full bg-ks-bg border border-ks-border rounded px-2 py-1 text-[11px] font-mono">
+                            <input id="key-youtube" type="password" placeholder="Stream Key YouTube..." class="w-full bg-ks-bg border border-ks-border rounded px-2 py-1 text-[11px] font-mono">
+                        </div>
+                        <div class="bg-ks-card border border-ks-border rounded-xl p-2.5 space-y-1.5">
+                            <div class="flex justify-between font-bold"><span>TikTok RTMP</span><label><input id="en-tiktok" type="checkbox" checked> Aktif</label></div>
+                            <input id="url-tiktok" type="text" value="rtmp://live.restream.io/live" class="w-full bg-ks-bg border border-ks-border rounded px-2 py-1 text-[11px] font-mono">
+                            <input id="key-tiktok" type="password" placeholder="Stream Key TikTok..." class="w-full bg-ks-bg border border-ks-border rounded px-2 py-1 text-[11px] font-mono">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="stab-audio" class="stab-panel hidden p-3.5 space-y-3 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
+                            <div class="flex justify-between font-bold text-white">
+                                <span>Volume Internal Game</span>
+                                <span id="valGameVol" class="font-mono text-ks-cyan">80%</span>
+                            </div>
+                            <input id="rngGameVol" type="range" min="0" max="100" value="80" class="w-full accent-ks-cyan">
+                            <label class="flex items-center gap-1.5 text-[11px] text-slate-300">
+                                <input id="chkMuteGame" type="checkbox"> Mute internal game
+                            </label>
+                        </div>
+
+                        <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
+                            <div class="flex justify-between font-bold text-white">
+                                <span>Volume Musik Internal App ke-2</span>
+                                <span id="valApp2Vol" class="font-mono text-ks-purple">65%</span>
+                            </div>
+                            <input id="rngApp2Vol" type="range" min="0" max="100" value="65" class="w-full accent-ks-purple">
+                            <label class="flex items-center gap-1.5 text-[11px] text-slate-300">
+                                <input id="chkMuteApp2" type="checkbox"> Mute musik app ke-2
+                            </label>
+                        </div>
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                        Routing antar-aplikasi Android tetap diteruskan ke <code class="text-slate-200">AndroidAudio.setGameVolume</code> dan <code class="text-slate-200">AndroidAudio.setSecondAppMusicVolume</code> bila tersedia.
+                    </div>
+                </div>
+
+                <div id="stab-layers" class="stab-panel hidden p-3.5 space-y-1.5 text-xs"></div>
+            </section>
         </div>
 
-        <section id="previewFrame" class="relative bg-black rounded-2xl overflow-hidden preset-cyberpunk">
-            <div id="gameViewport" class="relative aspect-video w-full bg-black overflow-hidden select-none">
-                <canvas id="gameCanvas" class="w-full h-full block"></canvas>
-
-                <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10 pointer-events-none">
-                    <span id="monitorLiveBadge" class="bg-ks-card/90 text-zinc-200 text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-ks-border">STANDBY</span>
-                    <span class="bg-ks-panel/80 text-white text-[10px] font-mono px-2 py-0.5 rounded-md border border-ks-border">👁 <span id="hudViewers">0</span></span>
+        <!-- Inspector Kanan (GAYA / TRIGGER / PROPERTI) -->
+        <aside id="inspectorDrawer" class="lg:col-span-4 bg-ks-panel border border-ks-border rounded-2xl p-3 space-y-3 h-fit">
+            <div class="flex items-center justify-between border-b border-ks-border pb-2">
+                <div>
+                    <div id="inspectorTitle" class="text-xs font-extrabold text-white">Share Screen Mode B</div>
+                    <div id="inspectorSub" class="text-[10px] text-slate-400">Layer terpilih</div>
                 </div>
-
-                <div id="mapCoverOverlay" class="draggable absolute top-11 left-2.5 z-20 bg-ks-panel/90 border border-ks-cyan/60 rounded-xl px-3 py-2 text-[11px] shadow-lg" style="left:12px;top:44px;">
-                    <div class="font-extrabold text-ks-cyan">MAP COVER</div>
-                    <div class="text-[10px] text-slate-300">Anti-Sniper</div>
-                </div>
-
-                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10 px-4 text-center">
-                    <div class="text-xs sm:text-sm font-extrabold tracking-wider text-white/90 drop-shadow">PREVIEW MONITOR GAME • SIAP SIARAN</div>
-                    <div class="mt-3 flex flex-wrap items-center justify-center gap-2 pointer-events-auto">
-                        <button type="button" id="toggleMenuOverlayBtn" class="px-3 py-1.5 rounded-xl bg-ks-panel/90 border border-ks-border text-xs font-bold text-white flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-ks-cyan"></span> MENU
-                        </button>
-                        <button type="button" id="topUpGoldBtn" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-black text-xs font-extrabold flex items-center gap-1.5">
-                            🔥 TOP UP GOLD MURAH DISINI
-                        </button>
-                    </div>
-                </div>
-
-                <div id="floatingMenuCard" class="draggable hidden absolute bottom-12 left-3 z-20 bg-ks-panel/95 border border-ks-purple/60 rounded-xl p-2.5 text-[11px] w-48 shadow-xl">
-                    <div class="font-extrabold text-ks-purple mb-1">Menu Overlay</div>
-                    <div class="text-slate-300 text-[10px]">Geser kartu ini untuk mengatur posisi.</div>
-                </div>
-
-                <div id="donationAlertBanner" class="hidden absolute top-3 right-3 z-30 bg-gradient-to-r from-sky-600 to-indigo-700 border border-sky-300/60 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white shadow-xl"></div>
-
-                <div id="viewerTickerContainer" class="absolute bottom-0 inset-x-0 bg-black/85 px-2.5 py-1.5 z-10 pointer-events-none">
-                    <div class="w-full overflow-hidden rounded-md bg-cyan-950/80 border border-cyan-500/40 py-0.5 px-2 text-[10px] font-semibold text-ks-cyan">
-                        <div id="viewerTickerTrack" class="ticker-track">🔥 KetelStream Studio siap • Sambungkan WS di tab Platform &amp; Stream Key</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section id="studioControlsSection" class="bg-ks-panel border border-ks-border rounded-2xl overflow-hidden">
-            <div class="flex overflow-x-auto border-b border-ks-border bg-ks-card/60 text-xs font-bold">
-                <button type="button" data-tab="preset" class="studio-tab px-4 py-3 border-b-2 border-transparent text-zinc-400 shrink-0">Preset &amp; Overlay</button>
-                <button type="button" data-tab="audio" class="studio-tab px-4 py-3 border-b-2 border-transparent text-zinc-400 shrink-0">Audio Mixer</button>
-                <button type="button" data-tab="dana" class="studio-tab px-4 py-3 border-b-2 border-transparent text-zinc-400 shrink-0">Simulasi DANA → TTS</button>
-                <button type="button" data-tab="chat" class="studio-tab px-4 py-3 border-b-2 border-transparent text-zinc-400 shrink-0">Unified Chat</button>
-                <button type="button" data-tab="platforms" class="studio-tab px-4 py-3 border-b-2 border-ks-cyan text-ks-cyan shrink-0">Platform &amp; Stream Key</button>
-            </div>
-
-            <div id="tab-preset" class="studio-tab-panel hidden p-4 space-y-4">
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" data-preset="preset-cyberpunk" class="preset-btn px-3 py-1.5 rounded-lg bg-ks-card border border-ks-cyan text-xs font-bold text-ks-cyan">Cyberpunk Neon</button>
-                    <button type="button" data-preset="preset-neon-purple" class="preset-btn px-3 py-1.5 rounded-lg bg-ks-card border border-ks-purple text-xs font-bold text-purple-300">Neon Purple</button>
-                    <button type="button" data-preset="preset-esports-gold" class="preset-btn px-3 py-1.5 rounded-lg bg-ks-card border border-ks-gold text-xs font-bold text-ks-gold">Esports Gold</button>
-                    <button type="button" data-preset="preset-minimal-dark" class="preset-btn px-3 py-1.5 rounded-lg bg-ks-card border border-slate-600 text-xs font-bold text-slate-200">Minimal Dark</button>
-                </div>
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-white block">Running Text / Ticker</label>
-                    <input id="tickerTextInput" type="text" value="🔥 KetelStream Studio siap • Sambungkan WS di tab Platform &amp; Stream Key" class="w-full bg-ks-card border border-ks-border rounded-lg px-3 py-2 text-xs text-white outline-none">
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" id="toggleMapCoverBtn" class="px-3 py-1.5 rounded-lg bg-ks-card border border-ks-border text-xs font-bold">Toggle Map Cover</button>
-                    <button type="button" id="resetOverlaysBtn" class="px-3 py-1.5 rounded-lg bg-ks-card border border-ks-border text-xs font-bold">Reset Posisi Overlay</button>
+                <div class="flex items-center gap-1 text-xs">
+                    <button type="button" id="dupLayerBtn" class="px-2 py-1 rounded bg-ks-card border border-ks-border" title="Duplikat">⧉</button>
+                    <button type="button" id="delLayerBtn" class="px-2 py-1 rounded bg-ks-card border border-ks-border text-red-400" title="Hapus">🗑</button>
                 </div>
             </div>
 
-            <div id="tab-audio" class="studio-tab-panel hidden p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                    <div class="font-bold text-white">Mic Game / Host</div>
-                    <input id="volMic" type="range" min="0" max="100" value="85" class="w-full">
-                </div>
-                <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                    <div class="font-bold text-white">Audio Game</div>
-                    <input id="volGame" type="range" min="0" max="100" value="70" class="w-full">
-                </div>
-                <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                    <div class="font-bold text-white">Volume TTS Donasi</div>
-                    <input id="volTts" type="range" min="0" max="100" value="95" class="w-full">
-                </div>
+            <div class="grid grid-cols-3 gap-1 bg-ks-card p-1 rounded-xl text-[11px] font-bold">
+                <button type="button" data-itab="style" class="itab py-1.5 rounded-lg bg-indigo-600 text-white">GAYA</button>
+                <button type="button" data-itab="trigger" class="itab py-1.5 rounded-lg text-slate-400">TRIGGER</button>
+                <button type="button" data-itab="props" class="itab py-1.5 rounded-lg text-slate-400">PROPERTI</button>
             </div>
 
-            <div id="tab-dana" class="studio-tab-panel hidden p-4 space-y-3 text-xs">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <input id="danaDonorInput" type="text" placeholder="Nama donatur" value="Budi Santoso" class="bg-ks-card border border-ks-border rounded-lg px-3 py-2 text-white outline-none">
-                    <input id="danaAmountInput" type="number" placeholder="Nominal (Rp)" value="50000" class="bg-ks-card border border-ks-border rounded-lg px-3 py-2 text-white outline-none">
-                    <input id="danaMsgInput" type="text" placeholder="Pesan donasi" value="Semangat mabar bang!" class="bg-ks-card border border-ks-border rounded-lg px-3 py-2 text-white outline-none">
+            <div id="itab-style" class="itab-panel space-y-3 text-xs">
+                <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                    <button type="button" data-sub="adj" class="isub py-1.5 rounded-lg bg-slate-700 text-white">Adjustments</button>
+                    <button type="button" data-sub="trans" class="isub py-1.5 rounded-lg bg-ks-card text-slate-400">Transform</button>
+                    <button type="button" data-sub="cover" class="isub py-1.5 rounded-lg bg-ks-card text-slate-400">Cover</button>
                 </div>
-                <button type="button" id="simDanaBtn" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-extrabold">Kirim Simulasi DANA + TTS</button>
-            </div>
 
-            <div id="tab-chat" class="studio-tab-panel hidden p-3 space-y-2 h-[280px] flex flex-col">
-                <div id="chatList" class="flex-1 overflow-y-auto space-y-1.5 text-xs"></div>
-                <form id="chatForm" class="flex gap-2">
-                    <input id="chatInput" type="text" placeholder="Ketik pesan atau !ticker teks..." class="flex-1 bg-ks-card border border-ks-border rounded-xl px-3 py-1.5 text-xs text-white outline-none">
-                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-ks-purple text-white text-xs font-bold">Kirim</button>
-                </form>
-            </div>
-
-            <div id="tab-platforms" class="studio-tab-panel p-4 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="isub-adj" class="space-y-2.5">
                     <div>
-                        <h3 class="text-xs font-extrabold text-white">Koneksi RTMP &amp; Stream Key Asli</h3>
-                        <p class="text-[11px] text-zinc-400">Data tersimpan otomatis di memori HP kamu (tidak dikirim ke mana-mana).</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="connectWsBtn" onclick="window.ketelConnectWs && window.ketelConnectWs()" class="px-3 py-2 rounded-xl bg-ks-card border border-ks-cyan/60 text-ks-cyan text-xs font-extrabold">Sambungkan WS</button>
-                        <button type="button" id="saveStreamKeysBtn" class="px-3.5 py-2 rounded-xl bg-ks-purple text-white text-xs font-extrabold">Simpan Semua</button>
-                    </div>
-                </div>
-
-                <div class="bg-ks-card border border-ks-cyan/50 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="text-[10px] text-zinc-400 block mb-1">Username TikTok (tanpa @)</label>
-                        <input id="tiktokUsernameInput" type="text" placeholder="username_tiktok" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none">
+                        <div class="flex justify-between text-[11px] mb-1"><span>Brightness</span><span id="valBright">100</span></div>
+                        <input id="rngBright" type="range" min="40" max="160" value="100" class="w-full accent-indigo-500">
                     </div>
                     <div>
-                        <label class="text-[10px] text-zinc-400 block mb-1">URL WebSocket (server.js)</label>
-                        <input id="viewerWsServerInput" type="text" value="ws://127.0.0.1:3000" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-200 outline-none">
+                        <div class="flex justify-between text-[11px] mb-1"><span>Contrast</span><span id="valContrast">100</span></div>
+                        <input id="rngContrast" type="range" min="40" max="160" value="100" class="w-full accent-indigo-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1"><span>Color (Hue)</span><span id="valHue">0</span></div>
+                        <input id="rngHue" type="range" min="-180" max="180" value="0" class="w-full accent-indigo-500">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                        <div class="flex justify-between text-xs font-bold"><span>YouTube Live</span><label class="flex items-center gap-1"><input id="en-youtube" type="checkbox" checked> Aktif</label></div>
-                        <input id="url-youtube" type="text" value="rtmp://a.rtmp.youtube.com/live2" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200">
-                        <div class="flex gap-1.5">
-                            <input id="key-youtube" type="password" placeholder="Tempel Stream Key YouTube..." class="flex-1 bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white">
-                            <button type="button" data-toggle-key="key-youtube" class="px-2.5 py-1.5 rounded-lg bg-ks-panel border border-ks-border text-[11px]">Lihat</button>
-                        </div>
-                    </div>
+                <div id="isub-trans" class="hidden grid grid-cols-2 gap-2">
+                    <label class="text-[10px]">X (%)<input id="inpX" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
+                    <label class="text-[10px]">Y (%)<input id="inpY" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
+                    <label class="text-[10px]">W (%)<input id="inpW" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
+                    <label class="text-[10px]">H (%)<input id="inpH" type="number" class="mt-1 w-full bg-ks-card border border-ks-border rounded px-2 py-1"></label>
+                </div>
 
-                    <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                        <div class="flex justify-between text-xs font-bold"><span>TikTok Live</span><label class="flex items-center gap-1"><input id="en-tiktok" type="checkbox" checked> Aktif</label></div>
-                        <input id="url-tiktok" type="text" value="rtmp://live.restream.io/live" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200">
-                        <div class="flex gap-1.5">
-                            <input id="key-tiktok" type="password" placeholder="Tempel Stream Key TikTok..." class="flex-1 bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white">
-                            <button type="button" data-toggle-key="key-tiktok" class="px-2.5 py-1.5 rounded-lg bg-ks-panel border border-ks-border text-[11px]">Lihat</button>
-                        </div>
-                    </div>
-
-                    <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                        <div class="flex justify-between text-xs font-bold"><span>Twitch</span><label class="flex items-center gap-1"><input id="en-twitch" type="checkbox"> Aktif</label></div>
-                        <input id="url-twitch" type="text" value="rtmp://live.twitch.tv/app" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200">
-                        <div class="flex gap-1.5">
-                            <input id="key-twitch" type="password" placeholder="Tempel Stream Key Twitch..." class="flex-1 bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white">
-                            <button type="button" data-toggle-key="key-twitch" class="px-2.5 py-1.5 rounded-lg bg-ks-panel border border-ks-border text-[11px]">Lihat</button>
-                        </div>
-                    </div>
-
-                    <div class="bg-ks-card border border-ks-border rounded-xl p-3 space-y-2">
-                        <div class="flex justify-between text-xs font-bold"><span>Kick</span><label class="flex items-center gap-1"><input id="en-kick" type="checkbox"> Aktif</label></div>
-                        <input id="url-kick" type="text" value="rtmps://fa723fc1b171.global-contribute.live-video.net/app" class="w-full bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200">
-                        <div class="flex gap-1.5">
-                            <input id="key-kick" type="password" placeholder="Tempel Stream Key Kick..." class="flex-1 bg-ks-bg border border-ks-border rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white">
-                            <button type="button" data-toggle-key="key-kick" class="px-2.5 py-1.5 rounded-lg bg-ks-panel border border-ks-border text-[11px]">Lihat</button>
-                        </div>
-                    </div>
+                <div id="isub-cover" class="hidden space-y-2">
+                    <label class="text-[10px] block">Teks / Label Layer</label>
+                    <input id="inpText" type="text" class="w-full bg-ks-card border border-ks-border rounded-lg px-2.5 py-1.5 text-xs">
                 </div>
             </div>
-        </section>
+
+            <div id="itab-trigger" class="itab-panel hidden space-y-2 text-xs">
+                <div class="text-slate-300">Event WebSocket TikTok ke layer ini:</div>
+                <select id="selTrigger" class="w-full bg-ks-card border border-ks-border rounded-lg px-2.5 py-1.5">
+                    <option value="none">Tidak ada</option>
+                    <option value="chat">Update saat Chat masuk</option>
+                    <option value="gift">Flash saat Gift masuk</option>
+                    <option value="viewer">Update jumlah Penonton</option>
+                </select>
+            </div>
+
+            <div id="itab-props" class="itab-panel hidden space-y-2 text-xs">
+                <label class="flex items-center justify-between bg-ks-card border border-ks-border rounded-lg px-3 py-2">
+                    <span>Kunci Posisi Layer</span>
+                    <input id="chkLock" type="checkbox">
+                </label>
+                <label class="flex items-center justify-between bg-ks-card border border-ks-border rounded-lg px-3 py-2">
+                    <span>Tampilkan di Mode Penonton</span>
+                    <input id="chkVisible" type="checkbox" checked>
+                </label>
+            </div>
+        </aside>
     </main>
 
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-ks-card border border-ks-border text-white text-xs font-bold px-4 py-2 rounded-xl opacity-0 pointer-events-none transition z-50">Notifikasi</div>
+    <!-- Modal Marketplace Preset -->
+    <div id="marketplaceModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-ks-panel border border-ks-border rounded-2xl max-w-3xl w-full p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-extrabold text-white">Masukan Preset Tampilan Live</h2>
+                <button type="button" id="closeMarketplaceBtn" class="px-2.5 py-1 rounded-lg bg-ks-card text-xs">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs font-bold">
+                <button type="button" data-cat="all" class="mcat px-3 py-1 rounded-full bg-indigo-600 text-white">Semua</button>
+                <button type="button" data-cat="gaming" class="mcat px-3 py-1 rounded-full bg-ks-card text-slate-300">Gaming</button>
+                <button type="button" data-cat="esports" class="mcat px-3 py-1 rounded-full bg-ks-card text-slate-300">Esports</button>
+                <button type="button" data-cat="chatting" class="mcat px-3 py-1 rounded-full bg-ks-card text-slate-300">Chatting</button>
+                <button type="button" data-cat="minimal" class="mcat px-3 py-1 rounded-full bg-ks-card text-slate-300">Minimalis</button>
+            </div>
+            <div id="marketplaceGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="applyMarketplaceBtn" class="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-extrabold">Terapkan Preset</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-ks-card border border-ks-border text-white text-xs font-bold px-4 py-2 rounded-xl opacity-0 pointer-events-none transition z-50">Siap</div>
 
     <script>
-        const STORAGE_KEY = 'ketelstream_ws_config_v1';
-        let ws = null, isLive = false, reconnectTimer = null, timerInterval = null, secondsElapsed = 0;
+        const STORAGE_KEY = 'ketelstream_editor_v4';
+        const AUDIO_KEY = 'ketelstream_audio_split_v1';
+        const PRESETS = {
+            cyber: { name: 'Gaming Pro Neon (Cyberpunk)', cat: 'gaming', layers: [
+                { id: 'l1', type: 'cam', title: 'Share Screen Mode B', x: 24, y: 15, w: 48, h: 56, text: 'LIVE CAM • GAMEPLAY', trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l2', type: 'chat', title: 'Kolom Chat', x: 3, y: 15, w: 20, h: 52, text: 'andi: gas terus bang 🔥\nrara: mantap!', trigger: 'chat', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l3', type: 'goal', title: 'Goal / Target', x: 26, y: 3, w: 44, h: 10, text: 'Goal Like • 45% (4.5K / 10K)', trigger: 'viewer', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l4', type: 'leaderboard', title: 'Top Gifts', x: 74, y: 15, w: 23, h: 30, text: '🥇 Streamer 12.5K\n🥈 budi_g 8.2K', trigger: 'gift', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l5', type: 'alert', title: 'Alert Gift', x: 34, y: 34, w: 30, h: 16, text: '🌹 Streamer123 kirim 5x Rose!', trigger: 'gift', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l6', type: 'subethon', title: 'Subethon Timer', x: 74, y: 84, w: 23, h: 11, text: 'Subethon: 01:24:50', trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'l7', type: 'text', title: 'Running Text', x: 3, y: 84, w: 68, h: 11, text: '🔥 KetelStream Studio • Sambungkan WS di tab bawah', trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true }
+            ]},
+            esports: { name: 'Esports Tournament (Gold/Red)', cat: 'esports', layers: [
+                { id: 'e1', type: 'cam', title: 'Arena Main', x: 15, y: 14, w: 70, h: 62, text: 'GRAND FINAL', trigger: 'none', bright: 105, contrast: 110, hue: -15, rot: 0, locked: false, visible: true },
+                { id: 'e2', type: 'goal', title: 'Target Turnamen', x: 25, y: 3, w: 50, h: 10, text: '🏆 Target Gift Turnamen', trigger: 'gift', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'e3', type: 'text', title: 'Ticker Esports', x: 5, y: 84, w: 90, h: 12, text: '⚡ Esports Mode Aktif • Dukung tim favoritmu', trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true }
+            ]},
+            chatting: { name: 'Just Chatting', cat: 'chatting', layers: [
+                { id: 'c1', type: 'cam', title: 'LIVE CAM', x: 35, y: 15, w: 30, h: 48, text: 'HOST CAM', trigger: 'none', bright: 105, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'c2', type: 'chat', title: 'Live Chat', x: 4, y: 15, w: 28, h: 60, text: 'Halo kak 👋', trigger: 'chat', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'c3', type: 'alert', title: 'Gift Alert', x: 68, y: 15, w: 28, h: 24, text: '🌹 Gift Alert Ready', trigger: 'gift', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true }
+            ]},
+            minimal: { name: 'Multi-Platform Relay', cat: 'minimal', layers: [
+                { id: 'm1', type: 'cam', title: 'Clean Feed', x: 8, y: 10, w: 84, h: 70, text: 'CLEAN RELAY', trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true },
+                { id: 'm2', type: 'text', title: 'Status Bar', x: 8, y: 84, w: 84, h: 11, text: 'YouTube • TikTok • Twitch • Kick', trigger: 'viewer', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true }
+            ]}
+        };
 
-        window.addEventListener('error', function (e) {
-            showToast('JS Err: ' + (e.message || '') + ' @' + (e.lineno || 0));
-        });
+        let state = {
+            presetName: 'Preset Pertama',
+            selectedPresetKey: 'cyber',
+            layers: JSON.parse(JSON.stringify(PRESETS.cyber.layers)),
+            selectedId: 'l1',
+            username: '',
+            wsUrl: 'ws://127.0.0.1:3000'
+        };
+        let undoStack = [], redoStack = [], ws = null, reconnectTimer = null, isLive = false, sec = 0, selectedMarketplaceKey = 'cyber';
 
-        function showToast(msg) {
+        function toast(msg) {
             const t = document.getElementById('toast');
-            if (!t) return;
             t.textContent = msg;
             t.classList.remove('opacity-0');
-            clearTimeout(showToast._timer);
-            showToast._timer = setTimeout(() => t.classList.add('opacity-0'), 2800);
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => t.classList.add('opacity-0'), 2600);
         }
 
-        function setWsBadge(state) {
+        function pushUndo() {
+            undoStack.push(JSON.stringify(state.layers));
+            if (undoStack.length > 30) undoStack.shift();
+            redoStack = [];
+        }
+
+        function saveState() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        }
+
+        function getSelectedLayer() {
+            return state.layers.find(l => l.id === state.selectedId) || state.layers[0] || null;
+        }
+
+        function escapeHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+        }
+
+        function renderStage() {
+            const stage = document.getElementById('canvasStage');
+            stage.innerHTML = '';
+            state.layers.forEach(l => {
+                if (document.body.classList.contains('viewer-mode') && !l.visible) return;
+                const isSelected = l.id === state.selectedId;
+                const el = document.createElement('div');
+                el.className = 'layer-item p-2 text-xs overflow-visible ' +
+                    (isSelected ? 'selected ' : '') +
+                    (l.locked ? 'locked ' : '') +
+                    (l.type === 'text' ? 'bg-cyan-950/85 border-cyan-400/50 text-cyan-200' : 'bg-slate-900/80 border-slate-600/60 text-white');
+                el.style.left = l.x + '%';
+                el.style.top = l.y + '%';
+                el.style.width = l.w + '%';
+                el.style.height = l.h + '%';
+                el.style.transform = `rotate(${l.rot || 0}deg)`;
+                el.style.filter = `brightness(${l.bright}%) contrast(${l.contrast}%) hue-rotate(${l.hue}deg)`;
+
+                if (l.type === 'text') {
+                    el.innerHTML = `<div class="overflow-hidden h-full flex items-center"><div class="ticker-track font-bold">${escapeHtml(l.text)}</div></div>`;
+                } else {
+                    el.innerHTML = `<div class="overflow-hidden h-full"><div class="text-[10px] font-extrabold text-indigo-300 mb-0.5">${escapeHtml(l.title)}</div><div class="whitespace-pre-line text-[11px] leading-snug">${escapeHtml(l.text)}</div></div>`;
+                }
+
+                if (isSelected && !document.body.classList.contains('viewer-mode')) {
+                    const bar = document.createElement('div');
+                    bar.className = 'layer-toolbar';
+                    bar.innerHTML = `
+                        <button type="button" data-tool="lock" title="Kunci">${l.locked ? '🔓' : '🔒'}</button>
+                        <button type="button" data-tool="rot" title="Putar 15°">↻</button>
+                        <button type="button" data-tool="del" title="Hapus">🗑</button>
+                    `;
+                    bar.addEventListener('pointerdown', e => e.stopPropagation());
+                    bar.querySelector('[data-tool="lock"]').addEventListener('click', e => { e.stopPropagation(); l.locked = !l.locked; saveState(); renderStage(); });
+                    bar.querySelector('[data-tool="rot"]').addEventListener('click', e => { e.stopPropagation(); pushUndo(); l.rot = ((l.rot || 0) + 15) % 360; saveState(); renderStage(); });
+                    bar.querySelector('[data-tool="del"]').addEventListener('click', e => { e.stopPropagation(); if (state.layers.length <= 1) return; pushUndo(); state.layers = state.layers.filter(x => x.id !== l.id); state.selectedId = state.layers[0].id; saveState(); renderStage(); });
+                    el.appendChild(bar);
+                }
+
+                if (!l.locked && !document.body.classList.contains('viewer-mode')) {
+                    const rh = document.createElement('div');
+                    rh.className = 'resize-handle';
+                    rh.addEventListener('pointerdown', e => startResize(e, l));
+                    el.appendChild(rh);
+                }
+
+                el.addEventListener('pointerdown', e => {
+                    if (e.target.classList.contains('resize-handle') || e.target.closest('.layer-toolbar')) return;
+                    state.selectedId = l.id;
+                    syncInspector();
+                    renderStage();
+                    if (!l.locked && !document.body.classList.contains('viewer-mode')) startDrag(e, l);
+                });
+                stage.appendChild(el);
+            });
+            renderLayerList();
+            syncInspector();
+        }
+
+        function startDrag(e, l) {
+            const rect = document.getElementById('canvasStage').getBoundingClientRect();
+            const sx = e.clientX, sy = e.clientY, ox = l.x, oy = l.y;
+            pushUndo();
+            const onMove = ev => {
+                l.x = Math.max(0, Math.min(95 - l.w, ox + ((ev.clientX - sx) / rect.width) * 100));
+                l.y = Math.max(0, Math.min(95 - l.h, oy + ((ev.clientY - sy) / rect.height) * 100));
+                renderStage();
+            };
+            const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                saveState();
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+        }
+
+        function startResize(e, l) {
+            e.stopPropagation();
+            const rect = document.getElementById('canvasStage').getBoundingClientRect();
+            const sx = e.clientX, sy = e.clientY, ow = l.w, oh = l.h;
+            pushUndo();
+            const onMove = ev => {
+                l.w = Math.max(12, Math.min(100 - l.x, ow + ((ev.clientX - sx) / rect.width) * 100));
+                l.h = Math.max(8, Math.min(100 - l.y, oh + ((ev.clientY - sy) / rect.height) * 100));
+                renderStage();
+            };
+            const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                saveState();
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+        }
+
+        function renderLayerList() {
+            const box = document.getElementById('stab-layers');
+            if (!box) return;
+            box.innerHTML = state.layers.map(l => `
+                <div onclick="selectLayer('${l.id}')" class="flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${l.id === state.selectedId ? 'bg-indigo-950 border border-indigo-400' : 'bg-ks-card border border-ks-border'}">
+                    <span class="font-bold">${escapeHtml(l.title)}</span>
+                    <span class="text-[10px] text-slate-400">${l.locked ? '🔒' : '✎'}</span>
+                </div>
+            `).join('');
+        }
+        window.selectLayer = id => { state.selectedId = id; renderStage(); };
+
+        function syncInspector() {
+            const l = getSelectedLayer();
+            if (!l) return;
+            document.getElementById('inspectorTitle').textContent = l.title;
+            document.getElementById('rngBright').value = l.bright;
+            document.getElementById('valBright').textContent = l.bright;
+            document.getElementById('rngContrast').value = l.contrast;
+            document.getElementById('valContrast').textContent = l.contrast;
+            document.getElementById('rngHue').value = l.hue;
+            document.getElementById('valHue').textContent = l.hue;
+            document.getElementById('inpX').value = Math.round(l.x);
+            document.getElementById('inpY').value = Math.round(l.y);
+            document.getElementById('inpW').value = Math.round(l.w);
+            document.getElementById('inpH').value = Math.round(l.h);
+            document.getElementById('inpText').value = l.text;
+            document.getElementById('selTrigger').value = l.trigger || 'none';
+            document.getElementById('chkLock').checked = !!l.locked;
+            document.getElementById('chkVisible').checked = l.visible !== false;
+        }
+
+        function setWsBadge(mode) {
             const b = document.getElementById('wsStatusBadge');
-            if (!b) return;
-            if (state === 'live') {
-                b.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-ks-green';
-                b.textContent = 'REAL WS';
-            } else if (state === 'retry') {
-                b.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-red-500/20 text-red-300';
-                b.textContent = 'RETRY';
-            } else {
-                b.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-zinc-400';
-                b.textContent = 'WS OFF';
-            }
-        }
-
-        function updateViewers(n) {
-            const num = Math.max(0, Number(n) || 0);
-            const val = num.toLocaleString('id-ID');
-            document.getElementById('headerViewers').textContent = val;
-            document.getElementById('hudViewers').textContent = val;
-            if (window.AndroidAudio?.updateOverlayViewers) {
-                try { window.AndroidAudio.updateOverlayViewers(num); } catch (_) {}
-            }
-        }
-
-        function addChat(user, text, isGift = false) {
-            const el = document.createElement('div');
-            el.className = isGift
-                ? 'p-2 rounded-lg bg-ks-card border border-ks-purple text-ks-cyan'
-                : 'p-2 rounded-lg bg-ks-card border border-ks-border';
-            el.textContent = `${user}: ${text}`;
-            const list = document.getElementById('chatList');
-            list.appendChild(el);
-            list.scrollTop = list.scrollHeight;
-        }
-
-        function speakTts(text) {
-            if (!('speechSynthesis' in window)) return;
-            const vol = (Number(document.getElementById('volTts')?.value) || 95) / 100;
-            const u = new SpeechSynthesisUtterance(text);
-            u.lang = 'id-ID';
-            u.volume = Math.min(1, Math.max(0, vol));
-            try { window.speechSynthesis.speak(u); } catch (_) {}
+            if (mode === 'live') { b.className = 'text-[10px] font-extrabold px-2 py-1 rounded-lg bg-emerald-500/20 text-ks-green'; b.textContent = 'REAL WS'; }
+            else if (mode === 'retry') { b.className = 'text-[10px] font-extrabold px-2 py-1 rounded-lg bg-red-500/20 text-red-300'; b.textContent = 'RETRY'; }
+            else { b.className = 'text-[10px] font-extrabold px-2 py-1 rounded-lg bg-slate-800 text-zinc-400'; b.textContent = 'WS OFF'; }
         }
 
         function buildWsUrl() {
-            const u = (document.getElementById('tiktokUsernameInput')?.value || '').replace(/^@/, '').trim();
-            const base = (document.getElementById('viewerWsServerInput')?.value || '').trim().replace(/\/+$/, '');
+            const u = (document.getElementById('tiktokUsernameInput').value || '').replace(/^@/, '').trim();
+            const base = (document.getElementById('viewerWsServerInput').value || '').trim().replace(/\/+$/, '');
             return (u && base) ? `${base}/?user=${encodeURIComponent(u)}` : '';
         }
 
         function connectWs() {
             const url = buildWsUrl();
-            if (!url) {
-                showToast('Isi Username TikTok & URL WebSocket dulu');
-                return;
-            }
+            if (!url) { toast('Isi Username TikTok & URL WS dulu'); return; }
             clearTimeout(reconnectTimer);
-            if (ws) {
-                try { ws.onclose = null; ws.close(); } catch (_) {}
-            }
+            if (ws) { try { ws.onclose = null; ws.close(); } catch (_) {} }
             setWsBadge('retry');
-            try {
-                ws = new WebSocket(url);
-            } catch (err) {
-                setWsBadge('retry');
-                showToast('URL WS tidak valid');
-                return;
-            }
-            ws.onopen = () => {
-                setWsBadge('live');
-                showToast('Terhubung ke server.js');
-            };
-            ws.onmessage = e => {
+            try { ws = new WebSocket(url); } catch (_) { setWsBadge('retry'); toast('URL WS tidak valid'); return; }
+            ws.onopen = () => { setWsBadge('live'); toast('Terhubung ke server.js'); };
+            ws.onmessage = ev => {
                 try {
-                    const d = JSON.parse(e.data);
+                    const d = JSON.parse(ev.data);
                     const v = d.viewerCount ?? d.roomUserCount ?? d.totalViewers;
-                    if (typeof v === 'number') updateViewers(v);
-                    if (d.type === 'ticker' && d.text) {
-                        document.getElementById('viewerTickerTrack').textContent = d.text;
-                        document.getElementById('tickerTextInput').value = d.text;
+                    if (typeof v === 'number') {
+                        document.getElementById('headerViewers').textContent = v.toLocaleString('id-ID');
+                        state.layers.filter(l => l.trigger === 'viewer').forEach(l => l.text = `👁 ${v.toLocaleString('id-ID')} penonton`);
+                        if (window.AndroidAudio?.updateOverlayViewers) window.AndroidAudio.updateOverlayViewers(v);
                     }
-                    if (d.type === 'chat' && d.comment) addChat(d.nickname || d.uniqueId || 'Penonton', d.comment);
-                    if (d.type === 'gift') addChat(d.nickname || d.uniqueId || 'Sultan', `🎁 ${d.repeatCount || 1}x ${d.giftName || 'Gift'}`, true);
+                    if (d.type === 'chat' && d.comment) {
+                        state.layers.filter(l => l.trigger === 'chat').forEach(l => l.text = `${d.nickname || d.uniqueId || 'Penonton'}: ${d.comment}\n` + l.text.split('\n').slice(0, 3).join('\n'));
+                    }
+                    if (d.type === 'gift') {
+                        state.layers.filter(l => l.trigger === 'gift').forEach(l => l.text = `🎁 ${d.nickname || 'Sultan'}: ${d.repeatCount || 1}x ${d.giftName || 'Gift'}`);
+                    }
+                    renderStage();
                 } catch (_) {}
             };
-            ws.onclose = () => {
-                setWsBadge('retry');
-                reconnectTimer = setTimeout(connectWs, 4000);
-            };
+            ws.onclose = () => { setWsBadge('retry'); reconnectTimer = setTimeout(connectWs, 4000); };
             ws.onerror = () => setWsBadge('retry');
         }
         window.ketelConnectWs = connectWs;
 
-        function syncRelayPills() {
-            const map = [
-                ['youtube', 'pill-youtube'],
-                ['tiktok', 'pill-tiktok'],
-                ['twitch', 'pill-twitch'],
-                ['kick', 'pill-kick']
-            ];
-            map.forEach(([id, pillId]) => {
-                const checked = document.getElementById('en-' + id)?.checked;
-                const pill = document.getElementById(pillId);
-                if (!pill) return;
-                pill.classList.toggle('opacity-40', !checked);
-            });
+        // Audio Mixer (Volume Internal Game & Musik Internal App ke-2)
+        function applyAudioSplit() {
+            const rngGame = document.getElementById('rngGameVol');
+            const rngApp2 = document.getElementById('rngApp2Vol');
+            const chkGame = document.getElementById('chkMuteGame');
+            const chkApp2 = document.getElementById('chkMuteApp2');
+            const lblGame = document.getElementById('valGameVol');
+            const lblApp2 = document.getElementById('valApp2Vol');
+            if (!rngGame || !rngApp2) return;
+
+            const gameVol = chkGame?.checked ? 0 : Number(rngGame.value || 0);
+            const app2Vol = chkApp2?.checked ? 0 : Number(rngApp2.value || 0);
+            if (lblGame) lblGame.textContent = gameVol + '%';
+            if (lblApp2) lblApp2.textContent = app2Vol + '%';
+
+            try {
+                localStorage.setItem(AUDIO_KEY, JSON.stringify({
+                    game: Number(rngGame.value || 0),
+                    app2: Number(rngApp2.value || 0),
+                    muteGame: !!chkGame?.checked,
+                    muteApp2: !!chkApp2?.checked
+                }));
+            } catch (_) {}
+
+            document.querySelectorAll('audio[data-channel="game"], video[data-channel="game"]').forEach(el => { el.volume = gameVol / 100; });
+            document.querySelectorAll('audio[data-channel="app2"], video[data-channel="app2"]').forEach(el => { el.volume = app2Vol / 100; });
+
+            try { window.AndroidAudio?.setGameVolume?.(gameVol); } catch (_) {}
+            try { window.AndroidAudio?.setSecondAppMusicVolume?.(app2Vol); } catch (_) {}
         }
 
-        document.querySelectorAll('.studio-tab').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.studio-tab').forEach(b => b.className = 'studio-tab px-4 py-3 border-b-2 border-transparent text-zinc-400 shrink-0');
-                btn.className = 'studio-tab px-4 py-3 border-b-2 border-ks-cyan text-ks-cyan shrink-0';
-                document.querySelectorAll('.studio-tab-panel').forEach(p => p.classList.add('hidden'));
-                document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        function initAudioSplit() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(AUDIO_KEY) || 'null');
+                if (saved) {
+                    if (typeof saved.game === 'number') document.getElementById('rngGameVol').value = saved.game;
+                    if (typeof saved.app2 === 'number') document.getElementById('rngApp2Vol').value = saved.app2;
+                    document.getElementById('chkMuteGame').checked = !!saved.muteGame;
+                    document.getElementById('chkMuteApp2').checked = !!saved.muteApp2;
+                }
+            } catch (_) {}
+            ['rngGameVol', 'rngApp2Vol', 'chkMuteGame', 'chkMuteApp2'].forEach(id => {
+                const el = document.getElementById(id);
+                el?.addEventListener('input', applyAudioSplit);
+                el?.addEventListener('change', applyAudioSplit);
             });
-        });
-
-        document.querySelectorAll('.preset-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const frame = document.getElementById('previewFrame');
-                frame.classList.remove('preset-cyberpunk', 'preset-neon-purple', 'preset-esports-gold', 'preset-minimal-dark');
-                frame.classList.add(btn.dataset.preset);
-            });
-        });
-
-        document.querySelectorAll('[data-toggle-key]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const input = document.getElementById(btn.dataset.toggleKey);
-                if (!input) return;
-                const isPass = input.type === 'password';
-                input.type = isPass ? 'text' : 'password';
-                btn.textContent = isPass ? 'Sembunyi' : 'Lihat';
-            });
-        });
-
-        document.getElementById('toggleMapCoverBtn').addEventListener('click', () => {
-            document.getElementById('mapCoverOverlay').classList.toggle('hidden');
-        });
-        document.getElementById('toggleMenuOverlayBtn').addEventListener('click', () => {
-            document.getElementById('floatingMenuCard').classList.toggle('hidden');
-        });
-        document.getElementById('topUpGoldBtn').addEventListener('click', () => {
-            showToast('Info Top Up Gold aktif di overlay');
-        });
-        document.getElementById('resetOverlaysBtn').addEventListener('click', () => {
-            const m = document.getElementById('mapCoverOverlay');
-            const f = document.getElementById('floatingMenuCard');
-            m.style.left = '12px'; m.style.top = '44px';
-            f.style.left = '12px'; f.style.bottom = '48px'; f.style.top = 'auto';
-        });
-
-        document.getElementById('simDanaBtn').addEventListener('click', () => {
-            const donor = document.getElementById('danaDonorInput').value.trim() || 'Donatur';
-            const amt = Number(document.getElementById('danaAmountInput').value || 0).toLocaleString('id-ID');
-            const msg = document.getElementById('danaMsgInput').value.trim();
-            const banner = document.getElementById('donationAlertBanner');
-            banner.textContent = `💸 DANA Rp${amt} dari ${donor}: ${msg}`;
-            banner.classList.remove('hidden');
-            addChat('DANA', `Rp${amt} dari ${donor} — ${msg}`, true);
-            speakTts(`Terima kasih ${donor} atas donasi ${amt} rupiah. ${msg}`);
-            setTimeout(() => banner.classList.add('hidden'), 5000);
-        });
+            applyAudioSplit();
+        }
 
         document.getElementById('connectWsBtn').addEventListener('click', connectWs);
-
         document.getElementById('saveStreamKeysBtn').addEventListener('click', () => {
-            const data = {
-                username: document.getElementById('tiktokUsernameInput').value.replace(/^@/, '').trim(),
-                serverUrl: document.getElementById('viewerWsServerInput').value.trim(),
-                enYt: document.getElementById('en-youtube').checked,
-                ytUrl: document.getElementById('url-youtube').value.trim(),
-                ytKey: document.getElementById('key-youtube').value.trim(),
-                enTt: document.getElementById('en-tiktok').checked,
-                ttUrl: document.getElementById('url-tiktok').value.trim(),
-                ttKey: document.getElementById('key-tiktok').value.trim(),
-                enTw: document.getElementById('en-twitch').checked,
-                twUrl: document.getElementById('url-twitch').value.trim(),
-                twKey: document.getElementById('key-twitch').value.trim(),
-                enKick: document.getElementById('en-kick').checked,
-                kickUrl: document.getElementById('url-kick').value.trim(),
-                kickKey: document.getElementById('key-kick').value.trim(),
-                ticker: document.getElementById('tickerTextInput').value
-            };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-            syncRelayPills();
-            const wsUrl = buildWsUrl();
-            if (window.AndroidAudio?.setViewerWsUrl && wsUrl) {
-                try { window.AndroidAudio.setViewerWsUrl(wsUrl); } catch (_) {}
-            }
+            state.username = document.getElementById('tiktokUsernameInput').value.replace(/^@/, '').trim();
+            state.wsUrl = document.getElementById('viewerWsServerInput').value.trim();
+            saveState();
+            const url = buildWsUrl();
+            if (url && window.AndroidAudio?.setViewerWsUrl) { try { window.AndroidAudio.setViewerWsUrl(url); } catch (_) {} }
             connectWs();
-            showToast('Tersimpan');
+            toast('Tersimpan');
         });
 
-        document.getElementById('tickerTextInput').addEventListener('input', e => {
-            document.getElementById('viewerTickerTrack').textContent = e.target.value;
+        document.getElementById('addElementBtn').addEventListener('click', () => document.getElementById('elementPopup').classList.toggle('hidden'));
+        document.querySelectorAll('#elementPopup [data-add]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                pushUndo();
+                const type = btn.dataset.add;
+                const id = 'l_' + Date.now();
+                state.layers.push({
+                    id, type, title: btn.textContent.trim(), x: 18, y: 24, w: 34, h: 20,
+                    text: type === 'text' ? 'Running Text Baru' : `${btn.textContent.trim()} siap`,
+                    trigger: 'none', bright: 100, contrast: 100, hue: 0, rot: 0, locked: false, visible: true
+                });
+                state.selectedId = id;
+                document.getElementById('elementPopup').classList.add('hidden');
+                saveState();
+                renderStage();
+            });
         });
 
-        document.getElementById('chatForm').addEventListener('submit', e => {
-            e.preventDefault();
-            const inp = document.getElementById('chatInput');
-            const val = inp.value.trim();
-            if (!val) return;
-            if (val.toLowerCase().startsWith('!ticker ')) {
-                const msg = val.slice(8).trim();
-                document.getElementById('viewerTickerTrack').textContent = msg;
-                document.getElementById('tickerTextInput').value = msg;
-            }
-            addChat('Host', val);
-            inp.value = '';
+        document.querySelectorAll('.itab').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('.itab').forEach(x => x.className = 'itab py-1.5 rounded-lg text-slate-400');
+            b.className = 'itab py-1.5 rounded-lg bg-indigo-600 text-white';
+            document.querySelectorAll('.itab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('itab-' + b.dataset.itab).classList.remove('hidden');
+        }));
+
+        document.querySelectorAll('.isub').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('.isub').forEach(x => x.className = 'isub py-1.5 rounded-lg bg-ks-card text-slate-400');
+            b.className = 'isub py-1.5 rounded-lg bg-slate-700 text-white';
+            ['adj', 'trans', 'cover'].forEach(k => document.getElementById('isub-' + k).classList.toggle('hidden', k !== b.dataset.sub));
+        }));
+
+        ['rngBright', 'rngContrast', 'rngHue'].forEach((id, idx) => {
+            document.getElementById(id).addEventListener('input', e => {
+                const l = getSelectedLayer(); if (!l) return;
+                const val = Number(e.target.value);
+                if (idx === 0) { l.bright = val; document.getElementById('valBright').textContent = val; }
+                if (idx === 1) { l.contrast = val; document.getElementById('valContrast').textContent = val; }
+                if (idx === 2) { l.hue = val; document.getElementById('valHue').textContent = val; }
+                saveState(); renderStage();
+            });
         });
+
+        ['inpX', 'inpY', 'inpW', 'inpH'].forEach(id => {
+            document.getElementById(id).addEventListener('change', e => {
+                const l = getSelectedLayer(); if (!l) return;
+                const v = Number(e.target.value) || 0;
+                if (id === 'inpX') l.x = v; if (id === 'inpY') l.y = v; if (id === 'inpW') l.w = v; if (id === 'inpH') l.h = v;
+                saveState(); renderStage();
+            });
+        });
+
+        document.getElementById('inpText').addEventListener('input', e => { const l = getSelectedLayer(); if (l) { l.text = e.target.value; saveState(); renderStage(); } });
+        document.getElementById('selTrigger').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.trigger = e.target.value; saveState(); } });
+        document.getElementById('chkLock').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.locked = e.target.checked; saveState(); renderStage(); } });
+        document.getElementById('chkVisible').addEventListener('change', e => { const l = getSelectedLayer(); if (l) { l.visible = e.target.checked; saveState(); renderStage(); } });
+
+        document.getElementById('toggleLockBtn').addEventListener('click', () => { const l = getSelectedLayer(); if (l) { l.locked = !l.locked; saveState(); renderStage(); toast(l.locked ? 'Layer dikunci' : 'Layer dibuka'); } });
+        document.getElementById('dupLayerBtn').addEventListener('click', () => { const l = getSelectedLayer(); if (!l) return; pushUndo(); const c = { ...l, id: 'l_' + Date.now(), x: Math.min(80, l.x + 4), y: Math.min(80, l.y + 4) }; state.layers.push(c); state.selectedId = c.id; saveState(); renderStage(); });
+        document.getElementById('delLayerBtn').addEventListener('click', () => { if (state.layers.length <= 1) return; pushUndo(); state.layers = state.layers.filter(x => x.id !== state.selectedId); state.selectedId = state.layers[0].id; saveState(); renderStage(); });
+        document.getElementById('undoBtn').addEventListener('click', () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(state.layers)); state.layers = JSON.parse(undoStack.pop()); saveState(); renderStage(); });
+        document.getElementById('redoBtn').addEventListener('click', () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(state.layers)); state.layers = JSON.parse(redoStack.pop()); saveState(); renderStage(); });
+
+        document.getElementById('moreMenuBtn').addEventListener('click', () => document.getElementById('moreMenuDropdown').classList.toggle('hidden'));
+        document.querySelectorAll('#moreMenuDropdown [data-action]').forEach(btn => btn.addEventListener('click', () => {
+            const act = btn.dataset.action;
+            document.getElementById('moreMenuDropdown').classList.add('hidden');
+            if (act === 'rename') { const n = prompt('Nama Preset:', state.presetName); if (n) { state.presetName = n; document.getElementById('presetTitleLabel').textContent = n; saveState(); } }
+            if (act === 'duplicate') { state.presetName += ' Copy'; document.getElementById('presetTitleLabel').textContent = state.presetName; saveState(); toast('Preset diduplikasi'); }
+            if (act === 'export') { navigator.clipboard?.writeText(JSON.stringify(state, null, 2)); toast('JSON preset disalin'); }
+            if (act === 'saveas') { saveState(); toast('Preset tersimpan'); }
+            if (act === 'help') toast('Drag layer di kanvas, atur filter di kanan, lalu klik Sambungkan WS');
+        }));
+
+        function renderMarketplace(cat = 'all') {
+            const grid = document.getElementById('marketplaceGrid');
+            grid.innerHTML = Object.entries(PRESETS).filter(([, p]) => cat === 'all' || p.cat === cat).map(([key, p]) => `
+                <div onclick="pickMarket('${key}')" class="p-3 rounded-xl cursor-pointer border ${selectedMarketplaceKey === key ? 'border-ks-cyan bg-indigo-950/60' : 'border-ks-border bg-ks-card'}">
+                    <div class="text-xs font-extrabold text-white">${p.name}</div>
+                    <div class="text-[10px] text-slate-400 mt-1">Kategori: ${p.cat} • ${p.layers.length} layer</div>
+                </div>
+            `).join('');
+        }
+        window.pickMarket = k => { selectedMarketplaceKey = k; renderMarketplace(); };
+        document.getElementById('openMarketplaceBtn').addEventListener('click', () => { renderMarketplace('all'); document.getElementById('marketplaceModal').classList.remove('hidden'); });
+        document.getElementById('closeMarketplaceBtn').addEventListener('click', () => document.getElementById('marketplaceModal').classList.add('hidden'));
+        document.querySelectorAll('.mcat').forEach(b => b.addEventListener('click', () => renderMarketplace(b.dataset.cat)));
+        document.getElementById('applyMarketplaceBtn').addEventListener('click', () => {
+            pushUndo();
+            const p = PRESETS[selectedMarketplaceKey];
+            state.layers = JSON.parse(JSON.stringify(p.layers));
+            state.presetName = p.name;
+            state.selectedId = state.layers[0]?.id || '';
+            document.getElementById('presetTitleLabel').textContent = state.presetName;
+            document.getElementById('marketplaceModal').classList.add('hidden');
+            saveState(); renderStage(); toast('Preset diterapkan');
+        });
+
+        document.querySelectorAll('.stab').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('.stab').forEach(x => x.className = 'stab px-4 py-2.5 border-b-2 border-transparent text-zinc-400 shrink-0');
+            b.className = 'stab px-4 py-2.5 border-b-2 border-ks-cyan text-ks-cyan shrink-0';
+            document.querySelectorAll('.stab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('stab-' + b.dataset.stab).classList.remove('hidden');
+        }));
 
         document.getElementById('viewerModeBtn').addEventListener('click', () => {
             document.body.classList.toggle('viewer-mode');
-            const active = document.body.classList.contains('viewer-mode');
-            showToast(active ? 'Mode Penonton aktif' : 'Mode Studio aktif');
+            renderStage();
         });
 
         document.getElementById('toggleLiveBtn').addEventListener('click', () => {
             isLive = !isLive;
-            const dot = document.getElementById('headerStatusDot');
-            const txt = document.getElementById('headerStatusText');
-            const badge = document.getElementById('monitorLiveBadge');
-            const btn = document.getElementById('toggleLiveBtn').querySelector('span');
+            document.getElementById('toggleLiveBtn').textContent = isLive ? '⏹' : '▶';
+            clearInterval(window._clk);
             if (isLive) {
-                dot.className = 'w-2 h-2 rounded-full bg-ks-red animate-live';
-                txt.className = 'font-bold text-ks-red';
-                txt.textContent = 'LIVE';
-                badge.textContent = 'LIVE';
-                btn.textContent = 'Stop Multistream';
-                timerInterval = setInterval(() => {
-                    secondsElapsed++;
-                    const h = String(Math.floor(secondsElapsed / 3600)).padStart(2, '0');
-                    const m = String(Math.floor((secondsElapsed % 3600) / 60)).padStart(2, '0');
-                    const s = String(secondsElapsed % 60).padStart(2, '0');
-                    document.getElementById('liveTimer').textContent = `${h}:${m}:${s}`;
+                window._clk = setInterval(() => {
+                    sec++;
+                    const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+                    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+                    const s = String(sec % 60).padStart(2, '0');
+                    document.getElementById('liveClockLabel').textContent = `${h}:${m}:${s}`;
+                    state.layers.filter(l => l.type === 'subethon').forEach(l => l.text = `Subethon: ${h}:${m}:${s}`);
                 }, 1000);
                 if (buildWsUrl()) connectWs();
-            } else {
-                clearInterval(timerInterval);
-                dot.className = 'w-2 h-2 rounded-full bg-slate-500';
-                txt.className = 'font-bold text-slate-400';
-                txt.textContent = 'OFFLINE';
-                badge.textContent = 'STANDBY';
-                btn.textContent = 'Mulai Multistream';
             }
-        });
-
-        document.querySelectorAll('.draggable').forEach(el => {
-            let startX = 0, startY = 0, origLeft = 0, origTop = 0, dragging = false;
-            el.addEventListener('pointerdown', e => {
-                if (e.target.tagName === 'BUTTON') return;
-                dragging = true;
-                el.setPointerCapture(e.pointerId);
-                startX = e.clientX; startY = e.clientY;
-                origLeft = el.offsetLeft; origTop = el.offsetTop;
-                el.style.bottom = 'auto';
-            });
-            el.addEventListener('pointermove', e => {
-                if (!dragging) return;
-                el.style.left = (origLeft + (e.clientX - startX)) + 'px';
-                el.style.top = (origTop + (e.clientY - startY)) + 'px';
-            });
-            el.addEventListener('pointerup', () => { dragging = false; });
         });
 
         window.onload = () => {
             try {
-                const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-                if (s.username) document.getElementById('tiktokUsernameInput').value = s.username;
-                if (s.serverUrl) document.getElementById('viewerWsServerInput').value = s.serverUrl;
-                if (typeof s.enYt === 'boolean') document.getElementById('en-youtube').checked = s.enYt;
-                if (s.ytUrl) document.getElementById('url-youtube').value = s.ytUrl;
-                if (s.ytKey) document.getElementById('key-youtube').value = s.ytKey;
-                if (typeof s.enTt === 'boolean') document.getElementById('en-tiktok').checked = s.enTt;
-                if (s.ttUrl) document.getElementById('url-tiktok').value = s.ttUrl;
-                if (s.ttKey) document.getElementById('key-tiktok').value = s.ttKey;
-                if (typeof s.enTw === 'boolean') document.getElementById('en-twitch').checked = s.enTw;
-                if (s.twUrl) document.getElementById('url-twitch').value = s.twUrl;
-                if (s.twKey) document.getElementById('key-twitch').value = s.twKey;
-                if (typeof s.enKick === 'boolean') document.getElementById('en-kick').checked = s.enKick;
-                if (s.kickUrl) document.getElementById('url-kick').value = s.kickUrl;
-                if (s.kickKey) document.getElementById('key-kick').value = s.kickKey;
-                if (s.ticker) {
-                    document.getElementById('tickerTextInput').value = s.ticker;
-                    document.getElementById('viewerTickerTrack').textContent = s.ticker;
-                }
+                const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+                if (raw?.layers?.length) state = { ...state, ...raw };
             } catch (_) {}
-            syncRelayPills();
-            if (window.lucide) {
-                try { lucide.createIcons(); } catch (_) {}
-            }
+            document.getElementById('presetTitleLabel').textContent = state.presetName;
+            document.getElementById('tiktokUsernameInput').value = state.username || '';
+            document.getElementById('viewerWsServerInput').value = state.wsUrl || 'ws://127.0.0.1:3000';
+            initAudioSplit();
+            renderStage();
+            if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
             if (buildWsUrl()) connectWs();
         };
     </script>
