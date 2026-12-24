@@ -46,7 +46,7 @@ class OverlayService : Service(), ConnectChecker {
         val bitrate: Int,
         val fps: Int
     ) {
-        // Semua width & height wajib kelipatan 16 agar encoder & replay TikTok tidak hitam
+        // Semua width & height kelipatan 16 agar encoder & replay TikTok tidak hitam
         P360("360p", 368, 640, 1000 * 1024, 30),
         P420("420p", 416, 736, 1500 * 1024, 30),
         P720("720p", 720, 1280, 2500 * 1024, 30);
@@ -55,7 +55,7 @@ class OverlayService : Service(), ConnectChecker {
             fun fromQuality(quality: Int): VideoPreset = when {
                 quality <= 360 -> P360
                 quality <= 480 -> P420
-                else -> P720 // Maksimal dikunci di 720p
+                else -> P720
             }
         }
     }
@@ -68,6 +68,7 @@ class OverlayService : Service(), ConnectChecker {
         const val ACTION_START_STREAM = "com.ketelstream.app.ACTION_START_STREAM"
         const val ACTION_STOP_STREAM = "com.ketelstream.app.ACTION_STOP_STREAM"
         const val ACTION_UPDATE_LIVE_STATUS = "com.ketelstream.app.ACTION_UPDATE_LIVE_STATUS"
+        const val ACTION_UPDATE_VIEWERS = "com.ketelstream.app.ACTION_UPDATE_VIEWERS"
 
         const val EXTRA_RTMP_URL = "extra_rtmp_url"
         const val EXTRA_RESULT_CODE = "extra_result_code"
@@ -75,6 +76,7 @@ class OverlayService : Service(), ConnectChecker {
         const val EXTRA_QUALITY = "extra_quality"
         const val EXTRA_WS_URL = "extra_ws_url"
         const val EXTRA_IS_LIVE = "extra_is_live"
+        const val EXTRA_VIEWERS = "extra_viewers"
 
         @Volatile
         var isStreaming: Boolean = false
@@ -102,7 +104,6 @@ class OverlayService : Service(), ConnectChecker {
     private val httpClient = OkHttpClient()
     private var viewerWebSocket: WebSocket? = null
 
-    // Komponen UI di dalam dock
     private var statusDotView: TextView? = null
     private var viewerCountView: TextView? = null
     private var micIconView: TextView? = null
@@ -162,6 +163,13 @@ class OverlayService : Service(), ConnectChecker {
                 updateLiveStateUI(live)
             }
 
+            ACTION_UPDATE_VIEWERS -> {
+                val viewers = intent.getIntExtra(EXTRA_VIEWERS, 0)
+                handler.post {
+                    viewerCountView?.text = "👁 $viewers"
+                }
+            }
+
             ACTION_STOP_STREAM -> {
                 disconnectRealViewerCount()
                 stopStreaming()
@@ -172,8 +180,6 @@ class OverlayService : Service(), ConnectChecker {
 
         return START_NOT_STICKY
     }
-
-    // ================= UI DOCK VERTIKAL DI SAMPING KANAN =================
 
     private fun showSideDockOverlay() {
         if (rootOverlay != null) return
@@ -202,7 +208,6 @@ class OverlayService : Service(), ConnectChecker {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        // Popup mini pilihan resolusi (muncul di sebelah kiri dock)
         val qPopup = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -223,7 +228,6 @@ class OverlayService : Service(), ConnectChecker {
         qPopup.addView(opt720)
         updateQualityUI()
 
-        // Dock Vertikal Utama (ramping, gelap transparan menempel di tepi kanan)
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -231,7 +235,6 @@ class OverlayService : Service(), ConnectChecker {
             background = createEdgeDockBg("#D9161822")
         }
 
-        // 1. Pegangan geser + indikator status LIVE (titik hijau/merah)
         statusDotView = TextView(this).apply {
             text = "●"
             textSize = 14f
@@ -241,7 +244,6 @@ class OverlayService : Service(), ConnectChecker {
         }
         dock.addView(statusDotView)
 
-        // 2. Angka penonton asli (real-time dari WebSocket)
         viewerCountView = TextView(this).apply {
             text = "👁 0"
             textSize = 9f
@@ -256,7 +258,6 @@ class OverlayService : Service(), ConnectChecker {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        // 3. Ikon Pilih Kualitas (360 / 420 / 720)
         qualityIconView = createDockIcon(currentPreset.label.replace("p", ""), "#E0E0E0", 10f).apply {
             setOnClickListener {
                 isQualityOpen = !isQualityOpen
@@ -265,13 +266,11 @@ class OverlayService : Service(), ConnectChecker {
         }
         iconsBox.addView(qualityIconView)
 
-        // 4. Ikon Mic (On / Mute)
         micIconView = createDockIcon("🎤", "#FFFFFF", 15f).apply {
             setOnClickListener { toggleMic() }
         }
         iconsBox.addView(micIconView)
 
-        // 5. Ikon Start / Stop LIVE
         liveIconView = createDockIcon("▶", "#FFFFFF", 14f).apply {
             background = createRoundedBg("#5C6BC0", dp(20).toFloat())
             setOnClickListener {
@@ -284,7 +283,6 @@ class OverlayService : Service(), ConnectChecker {
         }
         iconsBox.addView(liveIconView)
 
-        // 6. Ikon Tutup / Keluar Overlay
         val closeIcon = createDockIcon("×", "#B0BEC5", 18f).apply {
             setOnClickListener {
                 disconnectRealViewerCount()
@@ -297,7 +295,6 @@ class OverlayService : Service(), ConnectChecker {
 
         dock.addView(iconsBox)
 
-        // 7. Tombol Collapse / Expand (› / ‹)
         collapseIconView = createDockIcon("›", "#90A4AE", 18f).apply {
             setOnClickListener {
                 isExpanded = !isExpanded
@@ -311,7 +308,6 @@ class OverlayService : Service(), ConnectChecker {
         }
         dock.addView(collapseIconView)
 
-        // Logika Geser Bebas (kiri-kanan & atas-bawah) saat titik atas disentuh
         statusDotView?.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -462,8 +458,6 @@ class OverlayService : Service(), ConnectChecker {
         qualityPopup = null
     }
 
-    // ================= WEBSOCKET PENONTON ASLI (REAL-TIME) =================
-
     private fun connectRealViewerCount(wsUrl: String) {
         viewerWebSocket?.close(1000, "Reconnect")
         val request = Request.Builder().url(wsUrl).build()
@@ -497,8 +491,6 @@ class OverlayService : Service(), ConnectChecker {
         viewerWebSocket = null
     }
 
-    // ================= LOGIKA STREAMING RTMP (FIX REPLAY HITAM) =================
-
     private fun startTikTokLive() {
         val data = savedResultData ?: return
         try {
@@ -509,7 +501,6 @@ class OverlayService : Service(), ConnectChecker {
             val display = rtmpDisplay ?: return
             display.setIntentResult(savedResultCode, data)
 
-            // Paksa H.264 & GOP 2 detik (9 parameter sesuai versi RootEncoder)
             display.setVideoCodec(VideoCodec.H264)
             val dpi = resources.displayMetrics.densityDpi
             val videoReady = display.prepareVideo(
@@ -517,11 +508,11 @@ class OverlayService : Service(), ConnectChecker {
                 currentPreset.height,
                 currentPreset.fps,
                 currentPreset.bitrate,
-                0,      // rotation (0 = portrait)
-                dpi,    // densityDpi
-                -1,     // avcProfile (otomatis)
-                -1,     // avcProfileLevel (otomatis)
-                2       // iFrameInterval = 2 detik (fix replay TikTok hitam)
+                0,
+                dpi,
+                -1,
+                -1,
+                2
             )
 
             val audioReady = display.prepareAudio(
@@ -537,4 +528,168 @@ class OverlayService : Service(), ConnectChecker {
                 isStreaming = true
                 if (isMicMuted) display.disableAudio()
                 updateLiveStateUI(true)
-                updateNotification("Overlay
+                updateNotification("Overlay ditempel ke video. Ketuk untuk buka KetelStream.")
+            } else {
+                isStreaming = false
+                updateLiveStateUI(false)
+                showToast("Gagal menyiapkan encoder video/audio")
+            }
+        } catch (e: Exception) {
+            isStreaming = false
+            Log.e(TAG, "Error startTikTokLive", e)
+            updateLiveStateUI(false)
+            showToast("Error: ${e.message}")
+        }
+    }
+
+    private fun stopStreaming() {
+        try {
+            rtmpDisplay?.let {
+                if (it.isStreaming) it.stopStream()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopStreaming", e)
+        } finally {
+            isStreaming = false
+            rtmpDisplay = null
+            updateLiveStateUI(false)
+            updateNotification("Siaran LIVE berhenti")
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun createRoundedBg(hexColor: String, radiusPx: Float, strokeHex: String? = null): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(hexColor))
+            cornerRadius = radiusPx
+            if (strokeHex != null) setStroke(dp(1), Color.parseColor(strokeHex))
+        }
+    }
+
+    private fun createEdgeDockBg(hexColor: String): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(hexColor))
+            val r = dp(18).toFloat()
+            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+            setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+        }
+    }
+
+    private fun startForegroundServiceCompat(statusText: String) {
+        val notification = buildNotification(statusText)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(contentText: String): Notification {
+        val stopIntent = Intent(this, OverlayService::class.java).apply {
+            action = ACTION_STOP_STREAM
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            0,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            this,
+            1,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("LIVE dari KetelStream")
+            .setContentText(contentText)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentIntent(openPendingIntent)
+            .setUsesChronometer(true)
+            .setOngoing(true)
+            .addAction(0, "HENTIKAN", stopPendingIntent)
+            .build()
+    }
+
+    private fun updateNotification(contentText: String) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID, buildNotification(contentText))
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "KetelStream LIVE Service",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun showToast(message: String) {
+        handler.post {
+            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDestroy() {
+        isDestroyed = true
+        handler.removeCallbacksAndMessages(null)
+        disconnectRealViewerCount()
+        stopStreaming()
+        removeOverlay()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onConnectionStarted(url: String) {
+        updateNotification("Menghubungkan ke server RTMP...")
+    }
+
+    override fun onConnectionSuccess() {
+        isStreaming = true
+        updateLiveStateUI(true)
+        updateNotification("Overlay ditempel ke video. Ketuk untuk buka KetelStream.")
+    }
+
+    override fun onConnectionFailed(reason: String) {
+        isStreaming = false
+        updateLiveStateUI(false)
+        updateNotification("Koneksi gagal, mencoba ulang...")
+        if (!isDestroyed && savedRtmpUrl.isNotBlank()) {
+            handler.postDelayed({
+                if (!isDestroyed && !isStreaming) startTikTokLive()
+            }, 3000)
+        }
+    }
+
+    override fun onNewBitrate(bitrate: Long) {}
+
+    override fun onDisconnect() {
+        isStreaming = false
+        updateLiveStateUI(false)
+    }
+
+    override fun onAuthError() {
+        isStreaming = false
+        updateLiveStateUI(false)
+        updateNotification("Stream Key salah / tidak valid")
+        stopStreaming()
+    }
+
+    override fun onAuthSuccess() {}
+}
