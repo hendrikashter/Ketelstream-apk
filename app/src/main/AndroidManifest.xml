@@ -1,92 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-​<!-- Izin Jaringan & Koneksi Stabil (ala Streamingin) -->
-<uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-​<!-- Izin Overlay & Anti-Sleep -->
-<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-<uses-permission android:name="android.permission.WAKE_LOCK" />
-<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-​<!-- Izin Audio & Kamera -->
-<uses-permission android:name="android.permission.RECORD_AUDIO" />
-<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-<uses-permission android:name="android.permission.CAMERA" />
-​<!-- Izin Foreground Service Lengkap (Android 14+) -->
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-​<!-- Fitur Perangkat (Opsional) -->
-<uses-feature
-android:name="android.hardware.camera.any"
-android:required="false" />
-<uses-feature
-android:name="android.hardware.usb.host"
-android:required="false" />
-​<application
-android:allowBackup="false"
-android:icon="@drawable/ic_launcher"
-android:roundIcon="@drawable/ic_launcher"
-android:label="KetelStream Studio"
-android:largeHeap="true"
-android:supportsRtl="true"
-android:theme="@style/Theme.AppCompat.NoActionBar">
-​<!-- Activity Utama -->
-<activity
-android:name=".MainActivity"
-android:exported="true"
-android:launchMode="singleTask"
-android:configChanges="orientation|screenSize|keyboardHidden"
-android:windowSoftInputMode="adjustResize">
-<intent-filter>
-<action android:name="android.intent.action.MAIN" />
-<category android:name="android.intent.category.LAUNCHER" />
-</intent-filter>
-</activity>
-​<!-- Activity Deteksi USB Capture Card / OTG -->
-<activity
-android:name=".UsbAttachActivity"
-android:exported="true"
-android:excludeFromRecents="true"
-android:noHistory="true"
-android:taskAffinity=""
-android:theme="@android:style/Theme.NoDisplay">
-<intent-filter>
-<action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
-</intent-filter>
-</activity>
-​<!-- Activity Khusus Screen Mirroring -->
-<activity
-android:name=".MirrorActivity"
-android:exported="false"
-android:launchMode="singleTop"
-android:configChanges="orientation|screenSize|keyboardHidden" />
-​<!-- Service Floating Sidebar & Live RTMP -->
-<service
-android:name=".OverlayService"
-android:exported="false"
-android:foregroundServiceType="specialUse|mediaProjection|microphone">
-<property
-android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-android:value="Live stream overlay drawn over a game while the streamer is live." />
-</service>
-​<!-- Service Penjaga Koneksi RTMP agar tidak gampang putus -->
-<service
-android:name=".NetKeepAlive"
-android:exported="false"
-android:foregroundServiceType="specialUse">
-<property
-android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-android:value="Keeps the RTMP network connection alive while streaming." />
-</service>
-​<!-- Service Mikrofon Terpisah agar tetap aktif saat pindah aplikasi -->
-<service
-android:name=".VoiceService"
-android:exported="false"
-android:foregroundServiceType="microphone" />
-​</application>
-​</manifest>
+
+    <!-- Izin Jaringan & Koneksi Stabil -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <!-- Izin Overlay & Anti-Sleep -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Izin Audio & Kamera -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Izin Foreground Service Lengkap (Android 14+) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+
+    <!-- Fitur Perangkat (Opsional) -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:label="KetelStream Studio"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar">
+
+        <!-- Activity Utama -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Activity Deteksi USB Capture Card / OTG -->
+        <activity
+            android:name=".UsbAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+        </activity>
+
+        <!-- Activity Khusus Screen Mirroring -->
+        <activity
+            android:name=".MirrorActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <!-- Service Floating Sidebar & Live RTMP -->
+        <service
+            android:name=".OverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|mediaProjection|microphone">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live stream overlay drawn over a game while the streamer is live." />
+        </service>
+
+        <!-- Service Penjaga Koneksi RTMP agar tidak gampang putus -->
+        <service
+            android:name=".NetKeepAlive"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the RTMP network connection alive while streaming." />
+        </service>
+
+        <!-- Service Mikrofon Terpisah agar tetap aktif saat pindah aplikasi -->
+        <service
+            android:name=".VoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+    </application>
+
+</manifest>
